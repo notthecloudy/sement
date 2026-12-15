@@ -1,0 +1,1281 @@
+{
+  "dev_threshold_selection": {
+    "best_achievable_note": "best_precision_with_coverage>=0.10 is the coverage-constrained pair; best_precision_unconstrained is the max precision over the grid regardless of coverage (may rest on very small n).",
+    "best_achievable_precision_coverage_pair": {
+      "coverage": 0.402985,
+      "n_correct_ge": 13,
+      "n_ge": 27,
+      "precision": 0.481481,
+      "threshold": 0.45
+    },
+    "best_precision_unconstrained": {
+      "coverage": 0.014925,
+      "n_correct_ge": 1,
+      "n_ge": 1,
+      "precision": 1.0,
+      "threshold": 0.9
+    },
+    "best_precision_with_coverage_ge_0p10": {
+      "coverage": 0.402985,
+      "n_correct_ge": 13,
+      "n_ge": 27,
+      "precision": 0.481481,
+      "threshold": 0.45
+    },
+    "chosen_high": null,
+    "chosen_high_criterion": "smallest t in 0.30..0.95 step 0.05 with dev precision(score>=t)>=0.90 AND coverage(score>=t)>=0.10",
+    "chosen_low": 0.35,
+    "chosen_low_cap": 0.75,
+    "chosen_low_criterion": "largest t (same grid) with t<=chosen_high (or t<=0.75 if chosen_high is null) such that dev accuracy(score<t)<=0.20 AND frac_below>=0.10",
+    "chosen_low_grid_row": {
+      "accuracy_lt": 0.142857,
+      "coverage_ge": 0.895522,
+      "frac_below": 0.104478,
+      "n_correct_ge": 23,
+      "n_correct_lt": 1,
+      "n_ge": 60,
+      "n_lt": 7,
+      "precision_ge": 0.383333,
+      "threshold": 0.35
+    },
+    "grid": [
+      {
+        "accuracy_lt": 0.5,
+        "coverage_ge": 0.970149,
+        "frac_below": 0.029851,
+        "n_correct_ge": 23,
+        "n_correct_lt": 1,
+        "n_ge": 65,
+        "n_lt": 2,
+        "precision_ge": 0.353846,
+        "threshold": 0.3
+      },
+      {
+        "accuracy_lt": 0.142857,
+        "coverage_ge": 0.895522,
+        "frac_below": 0.104478,
+        "n_correct_ge": 23,
+        "n_correct_lt": 1,
+        "n_ge": 60,
+        "n_lt": 7,
+        "precision_ge": 0.383333,
+        "threshold": 0.35
+      },
+      {
+        "accuracy_lt": 0.333333,
+        "coverage_ge": 0.686567,
+        "frac_below": 0.313433,
+        "n_correct_ge": 17,
+        "n_correct_lt": 7,
+        "n_ge": 46,
+        "n_lt": 21,
+        "precision_ge": 0.369565,
+        "threshold": 0.4
+      },
+      {
+        "accuracy_lt": 0.275,
+        "coverage_ge": 0.402985,
+        "frac_below": 0.597015,
+        "n_correct_ge": 13,
+        "n_correct_lt": 11,
+        "n_ge": 27,
+        "n_lt": 40,
+        "precision_ge": 0.481481,
+        "threshold": 0.45
+      },
+      {
+        "accuracy_lt": 0.326923,
+        "coverage_ge": 0.223881,
+        "frac_below": 0.776119,
+        "n_correct_ge": 7,
+        "n_correct_lt": 17,
+        "n_ge": 15,
+        "n_lt": 52,
+        "precision_ge": 0.466667,
+        "threshold": 0.5
+      },
+      {
+        "accuracy_lt": 0.368421,
+        "coverage_ge": 0.149254,
+        "frac_below": 0.850746,
+        "n_correct_ge": 3,
+        "n_correct_lt": 21,
+        "n_ge": 10,
+        "n_lt": 57,
+        "precision_ge": 0.3,
+        "threshold": 0.55
+      },
+      {
+        "accuracy_lt": 0.354839,
+        "coverage_ge": 0.074627,
+        "frac_below": 0.925373,
+        "n_correct_ge": 2,
+        "n_correct_lt": 22,
+        "n_ge": 5,
+        "n_lt": 62,
+        "precision_ge": 0.4,
+        "threshold": 0.6
+      },
+      {
+        "accuracy_lt": 0.359375,
+        "coverage_ge": 0.044776,
+        "frac_below": 0.955224,
+        "n_correct_ge": 1,
+        "n_correct_lt": 23,
+        "n_ge": 3,
+        "n_lt": 64,
+        "precision_ge": 0.333333,
+        "threshold": 0.65
+      },
+      {
+        "accuracy_lt": 0.359375,
+        "coverage_ge": 0.044776,
+        "frac_below": 0.955224,
+        "n_correct_ge": 1,
+        "n_correct_lt": 23,
+        "n_ge": 3,
+        "n_lt": 64,
+        "precision_ge": 0.333333,
+        "threshold": 0.7
+      },
+      {
+        "accuracy_lt": 0.353846,
+        "coverage_ge": 0.029851,
+        "frac_below": 0.970149,
+        "n_correct_ge": 1,
+        "n_correct_lt": 23,
+        "n_ge": 2,
+        "n_lt": 65,
+        "precision_ge": 0.5,
+        "threshold": 0.75
+      },
+      {
+        "accuracy_lt": 0.353846,
+        "coverage_ge": 0.029851,
+        "frac_below": 0.970149,
+        "n_correct_ge": 1,
+        "n_correct_lt": 23,
+        "n_ge": 2,
+        "n_lt": 65,
+        "precision_ge": 0.5,
+        "threshold": 0.8
+      },
+      {
+        "accuracy_lt": 0.353846,
+        "coverage_ge": 0.029851,
+        "frac_below": 0.970149,
+        "n_correct_ge": 1,
+        "n_correct_lt": 23,
+        "n_ge": 2,
+        "n_lt": 65,
+        "precision_ge": 0.5,
+        "threshold": 0.85
+      },
+      {
+        "accuracy_lt": 0.348485,
+        "coverage_ge": 0.014925,
+        "frac_below": 0.985075,
+        "n_correct_ge": 1,
+        "n_correct_lt": 23,
+        "n_ge": 1,
+        "n_lt": 66,
+        "precision_ge": 1.0,
+        "threshold": 0.9
+      },
+      {
+        "accuracy_lt": 0.358209,
+        "coverage_ge": 0.0,
+        "frac_below": 1.0,
+        "n_correct_ge": 0,
+        "n_correct_lt": 24,
+        "n_ge": 0,
+        "n_lt": 67,
+        "precision_ge": null,
+        "threshold": 0.95
+      }
+    ],
+    "selected_on": "dev rows only"
+  },
+  "eval_policies": {
+    "current_documented_0p45_gate_0p75_tier": {
+      "auto_proceed_summary": {
+        "accuracy_auto": 0.6,
+        "auto_band": "high_auto",
+        "coverage_auto": 0.131579,
+        "error_rate_auto": 0.4,
+        "fraction_auto": 0.131579,
+        "n_auto": 10,
+        "n_correct_auto": 6,
+        "precision_auto": 0.6
+      },
+      "bands": [
+        {
+          "accuracy": 0.28125,
+          "band": "low_manual_refuse",
+          "coverage": 0.421053,
+          "error_rate": 0.71875,
+          "mean_detection_score": 0.396475,
+          "mean_iou": 0.286647,
+          "median_detection_score": 0.402481,
+          "n": 32,
+          "n_correct": 9,
+          "n_wrong": 23,
+          "precision": 0.28125,
+          "rule": "detection_score < 0.45"
+        },
+        {
+          "accuracy": 0.529412,
+          "band": "mid_preview_confirm",
+          "coverage": 0.447368,
+          "error_rate": 0.470588,
+          "mean_detection_score": 0.531477,
+          "mean_iou": 0.49224,
+          "median_detection_score": 0.512487,
+          "n": 34,
+          "n_correct": 18,
+          "n_wrong": 16,
+          "precision": 0.529412,
+          "rule": "0.45 <= detection_score < 0.75"
+        },
+        {
+          "accuracy": 0.6,
+          "band": "high_auto",
+          "coverage": 0.131579,
+          "error_rate": 0.4,
+          "mean_detection_score": 0.869488,
+          "mean_iou": 0.6333,
+          "median_detection_score": 0.874038,
+          "n": 10,
+          "n_correct": 6,
+          "n_wrong": 4,
+          "precision": 0.6,
+          "rule": "detection_score >= 0.75"
+        }
+      ],
+      "code_verification": {
+        "confidence_gate_in_engine_py": 0.45,
+        "evidence": {
+          "line": 51,
+          "path": "src/sement/engine.py",
+          "text": "CONFIDENCE_GATE = 0.45"
+        },
+        "tier_0p75_in_engine_code": false,
+        "tier_0p75_source": "docs/research/character-understanding.md (initial gates); docs/architecture/editing-pipeline.md states the 0.75 tier is not implemented"
+      },
+      "description": "Documented three-band behaviour: <0.45 refuse/manual (code CONFIDENCE_GATE, verified in engine.py), 0.45-0.75 preview-confirm, >=0.75 auto (tier documented in docs/research/character-understanding.md; NOT implemented as a separate code gate -- engine.py has only the 0.45 gate, per docs/architecture/editing-pipeline.md). Evaluated here as the documented policy per task spec.",
+      "name": "current_documented_0p45_gate_0p75_tier"
+    },
+    "dev_chosen_three_band": {
+      "auto_proceed_summary": {
+        "accuracy_auto": null,
+        "auto_band": "high_auto",
+        "coverage_auto": 0.0,
+        "error_rate_auto": null,
+        "fraction_auto": 0.0,
+        "n_auto": 0,
+        "n_correct_auto": 0,
+        "precision_auto": null
+      },
+      "bands": [
+        {
+          "accuracy": 0.0,
+          "band": "low_manual",
+          "coverage": 0.026316,
+          "error_rate": 1.0,
+          "mean_detection_score": 0.29925,
+          "mean_iou": 0.065629,
+          "median_detection_score": 0.29925,
+          "n": 2,
+          "n_correct": 0,
+          "n_wrong": 2,
+          "precision": 0.0,
+          "rule": "detection_score < 0.35"
+        },
+        {
+          "accuracy": 0.445946,
+          "band": "mid_preview_confirm",
+          "coverage": 0.973684,
+          "error_rate": 0.554054,
+          "mean_detection_score": 0.525051,
+          "mean_iou": 0.433927,
+          "median_detection_score": 0.476252,
+          "n": 74,
+          "n_correct": 33,
+          "n_wrong": 41,
+          "precision": 0.445946,
+          "rule": "detection_score >= 0.35 (no auto band: chosen_high is null)"
+        },
+        {
+          "accuracy": null,
+          "band": "high_auto",
+          "coverage": 0.0,
+          "error_rate": null,
+          "mean_detection_score": null,
+          "mean_iou": null,
+          "median_detection_score": null,
+          "n": 0,
+          "n_correct": 0,
+          "n_wrong": 0,
+          "precision": null,
+          "rule": "none (chosen_high is null: no auto-proceed band)"
+        }
+      ],
+      "chosen_high": null,
+      "chosen_low": 0.35,
+      "description": "Dev-chosen policy with chosen_high=null: no band auto-proceeds on detection score alone; below chosen_low is manual, the rest is preview-confirm.",
+      "name": "dev_chosen_three_band"
+    },
+    "n_eval_rows": 76
+  },
+  "header": {
+    "git_head": "853321dff10a586440f6e7816e1fcd72bc1c7238",
+    "input_path": "validation/results/segmentation.json",
+    "input_sha256": "eedf176ef89e768c33b022e9eab1a3c3b1b30c98037ca84ab852a48d24ded3d9",
+    "note": "No timestamp in this file (determinism).",
+    "split_counts": {
+      "dev_n_entries": 10,
+      "dev_rows": 67,
+      "eval_n_entries": 18,
+      "eval_rows": 76
+    },
+    "split_rule": "md5(entry_id.encode('utf-8')).digest()[0] % 2 == 0 -> dev, odd -> eval (per entry_id/image; all rows of an entry share its side)"
+  },
+  "input_structure": {
+    "n_detection_score_null": 0,
+    "n_iou_null": 0,
+    "n_label_rows": 143,
+    "n_per_image": 28,
+    "n_sam_mask_iou_pred_null": 0,
+    "per_image_keys": [
+      "category",
+      "difficulty",
+      "entry_id",
+      "error",
+      "height",
+      "image",
+      "n_characters",
+      "overlay_path",
+      "peak_vram_mb",
+      "prompts",
+      "rows",
+      "source",
+      "stratum_key",
+      "unmatched_draft_labels",
+      "unusual_anatomy",
+      "wall_time_s",
+      "width"
+    ],
+    "row_keys": [
+      "boundary_f1",
+      "boundary_precision",
+      "boundary_recall",
+      "category",
+      "confusion_iou",
+      "confusion_label",
+      "detection_score",
+      "difficulty",
+      "entry_id",
+      "gt_area",
+      "gt_bbox",
+      "intersection",
+      "iou",
+      "label",
+      "n_characters",
+      "occluded",
+      "oracle_bbox_cleaned_from_specks",
+      "oracle_bbox_used",
+      "oracle_gt_bbox_raw",
+      "oracle_iou",
+      "oracle_iou_raw_bbox",
+      "oracle_pred_area",
+      "oracle_pred_area_raw_bbox",
+      "oracle_sam_iou_pred",
+      "oracle_sam_iou_pred_raw_bbox",
+      "overlay_color_bgr",
+      "per_part_iou",
+      "precision",
+      "pred_area",
+      "pred_bbox",
+      "prompt",
+      "recall",
+      "sam_mask_iou_pred",
+      "secondary_note",
+      "secondary_per_character_iou",
+      "source",
+      "status",
+      "stratum_key",
+      "union",
+      "unusual_anatomy_present",
+      "visible_fraction_min"
+    ],
+    "status_semantics": {
+      "correct_definition": "iou >= 0.5 (derived per row)",
+      "n_derived_correct": 57,
+      "n_status_correct": 57,
+      "status_correct_iff_iou_ge_0p5_mismatches": 0
+    },
+    "status_values": {
+      "correct": 57,
+      "wrong_box": 86
+    },
+    "stratum_key_counts": {
+      "coco_gt": 12,
+      "illustration_flat": 34,
+      "pixel_art": 32,
+      "render3d": 65
+    },
+    "top_level_keys": [
+      "aggregates",
+      "failures",
+      "header",
+      "per_image"
+    ]
+  },
+  "overall": {
+    "accuracy": 0.398601,
+    "mean_detection_score_correct": 0.523191,
+    "mean_detection_score_wrong": 0.466713,
+    "mean_iou": 0.391246,
+    "median_detection_score": 0.449997,
+    "median_detection_score_correct": 0.47862,
+    "median_detection_score_wrong": 0.42937,
+    "median_iou": 0.286944,
+    "n": 143,
+    "n_correct": 57,
+    "n_wrong": 86
+  },
+  "quantities": {
+    "detection_score": {
+      "auc_overall": {
+        "auc": 0.635251,
+        "n": 143,
+        "n_correct": 57,
+        "n_wrong": 86,
+        "status": "ok"
+      },
+      "auc_per_stratum": [
+        {
+          "auc": 0.714286,
+          "n": 12,
+          "n_correct": 7,
+          "n_wrong": 5,
+          "status": "ok",
+          "stratum": "coco_gt"
+        },
+        {
+          "auc": 0.614583,
+          "n": 34,
+          "n_correct": 16,
+          "n_wrong": 18,
+          "status": "ok",
+          "stratum": "illustration_flat"
+        },
+        {
+          "auc": 0.6,
+          "n": 32,
+          "n_correct": 5,
+          "n_wrong": 27,
+          "status": "ok",
+          "stratum": "pixel_art"
+        },
+        {
+          "auc": 0.666667,
+          "n": 65,
+          "n_correct": 29,
+          "n_wrong": 36,
+          "status": "ok",
+          "stratum": "render3d"
+        }
+      ],
+      "base_rate_accuracy": 0.398601,
+      "brier_baseline_constant_base_rate": 0.239718,
+      "brier_score": 0.241618,
+      "ece": 0.100243,
+      "ece_bins_10_equal_width": [
+        {
+          "accuracy": null,
+          "bin": "[0,0.1)",
+          "bin_hi": 0.1,
+          "bin_lo": 0.0,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_detection_score": null,
+          "n": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.1,0.2)",
+          "bin_hi": 0.2,
+          "bin_lo": 0.1,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_detection_score": null,
+          "n": 0
+        },
+        {
+          "accuracy": 0.333333,
+          "bin": "[0.2,0.3)",
+          "bin_hi": 0.3,
+          "bin_lo": 0.2,
+          "coverage": 0.020979,
+          "gap": 0.072967,
+          "mean_detection_score": 0.260367,
+          "n": 3
+        },
+        {
+          "accuracy": 0.30303,
+          "bin": "[0.3,0.4)",
+          "bin_hi": 0.4,
+          "bin_lo": 0.3,
+          "coverage": 0.230769,
+          "gap": 0.06444,
+          "mean_detection_score": 0.367471,
+          "n": 33
+        },
+        {
+          "accuracy": 0.387097,
+          "bin": "[0.4,0.5)",
+          "bin_hi": 0.5,
+          "bin_lo": 0.4,
+          "coverage": 0.433566,
+          "gap": 0.059414,
+          "mean_detection_score": 0.446511,
+          "n": 62
+        },
+        {
+          "accuracy": 0.434783,
+          "bin": "[0.5,0.6)",
+          "bin_hi": 0.6,
+          "bin_lo": 0.5,
+          "coverage": 0.160839,
+          "gap": 0.108646,
+          "mean_detection_score": 0.543429,
+          "n": 23
+        },
+        {
+          "accuracy": 0.625,
+          "bin": "[0.6,0.7)",
+          "bin_hi": 0.7,
+          "bin_lo": 0.6,
+          "coverage": 0.055944,
+          "gap": 0.00844,
+          "mean_detection_score": 0.61656,
+          "n": 8
+        },
+        {
+          "accuracy": 0.333333,
+          "bin": "[0.7,0.8)",
+          "bin_hi": 0.8,
+          "bin_lo": 0.7,
+          "coverage": 0.020979,
+          "gap": 0.404448,
+          "mean_detection_score": 0.737781,
+          "n": 3
+        },
+        {
+          "accuracy": 0.166667,
+          "bin": "[0.8,0.9)",
+          "bin_hi": 0.9,
+          "bin_lo": 0.8,
+          "coverage": 0.041958,
+          "gap": 0.687424,
+          "mean_detection_score": 0.85409,
+          "n": 6
+        },
+        {
+          "accuracy": 1.0,
+          "bin": "[0.9,1]",
+          "bin_hi": 1.0,
+          "bin_lo": 0.9,
+          "coverage": 0.034965,
+          "gap": 0.080261,
+          "mean_detection_score": 0.919739,
+          "n": 5
+        }
+      ],
+      "median_detection_score_correct": 0.47862,
+      "median_detection_score_wrong": 0.42937,
+      "n_excluded_null": 0,
+      "n_used": 143,
+      "quantity": "detection_score",
+      "reliability_bins": [
+        {
+          "accuracy": null,
+          "bin": "[0,0.25)",
+          "bin_hi": 0.25,
+          "bin_lo": 0.0,
+          "mean_detection_score": null,
+          "mean_iou": null,
+          "median_iou": null,
+          "n": 0,
+          "n_correct": 0
+        },
+        {
+          "accuracy": 0.277778,
+          "bin": "[0.25,0.45)",
+          "bin_hi": 0.45,
+          "bin_lo": 0.25,
+          "mean_detection_score": 0.391788,
+          "mean_iou": 0.288702,
+          "median_iou": 0.118979,
+          "n": 72,
+          "n_correct": 20
+        },
+        {
+          "accuracy": 0.510204,
+          "bin": "[0.45,0.6)",
+          "bin_hi": 0.6,
+          "bin_lo": 0.45,
+          "mean_detection_score": 0.507785,
+          "mean_iou": 0.461942,
+          "median_iou": 0.544317,
+          "n": 49,
+          "n_correct": 25
+        },
+        {
+          "accuracy": 0.5,
+          "bin": "[0.6,0.75)",
+          "bin_hi": 0.75,
+          "bin_lo": 0.6,
+          "mean_detection_score": 0.636819,
+          "mean_iou": 0.490173,
+          "median_iou": 0.447437,
+          "n": 10,
+          "n_correct": 5
+        },
+        {
+          "accuracy": 0.285714,
+          "bin": "[0.75,0.9)",
+          "bin_hi": 0.9,
+          "bin_lo": 0.75,
+          "mean_detection_score": 0.843169,
+          "mean_iou": 0.456238,
+          "median_iou": 0.355974,
+          "n": 7,
+          "n_correct": 2
+        },
+        {
+          "accuracy": 1.0,
+          "bin": "[0.9,1]",
+          "bin_hi": 1.0,
+          "bin_lo": 0.9,
+          "mean_detection_score": 0.919739,
+          "mean_iou": 0.886214,
+          "median_iou": 0.860186,
+          "n": 5,
+          "n_correct": 5
+        }
+      ],
+      "spearman_vs_correct": 0.229399,
+      "spearman_vs_iou": 0.294804
+    },
+    "sam_mask_iou_pred": {
+      "auc_overall": {
+        "auc": 0.545492,
+        "n": 143,
+        "n_correct": 57,
+        "n_wrong": 86,
+        "status": "ok"
+      },
+      "auc_per_stratum": [
+        {
+          "auc": 0.514286,
+          "n": 12,
+          "n_correct": 7,
+          "n_wrong": 5,
+          "status": "ok",
+          "stratum": "coco_gt"
+        },
+        {
+          "auc": 0.541667,
+          "n": 34,
+          "n_correct": 16,
+          "n_wrong": 18,
+          "status": "ok",
+          "stratum": "illustration_flat"
+        },
+        {
+          "auc": 0.692593,
+          "n": 32,
+          "n_correct": 5,
+          "n_wrong": 27,
+          "status": "ok",
+          "stratum": "pixel_art"
+        },
+        {
+          "auc": 0.538793,
+          "n": 65,
+          "n_correct": 29,
+          "n_wrong": 36,
+          "status": "ok",
+          "stratum": "render3d"
+        }
+      ],
+      "base_rate_accuracy": 0.398601,
+      "brier_baseline_constant_base_rate": 0.239718,
+      "brier_score": 0.569643,
+      "ece": 0.574574,
+      "ece_bins_10_equal_width": [
+        {
+          "accuracy": null,
+          "bin": "[0,0.1)",
+          "bin_hi": 0.1,
+          "bin_lo": 0.0,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_sam_mask_iou_pred": null,
+          "n": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.1,0.2)",
+          "bin_hi": 0.2,
+          "bin_lo": 0.1,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_sam_mask_iou_pred": null,
+          "n": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.2,0.3)",
+          "bin_hi": 0.3,
+          "bin_lo": 0.2,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_sam_mask_iou_pred": null,
+          "n": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.3,0.4)",
+          "bin_hi": 0.4,
+          "bin_lo": 0.3,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_sam_mask_iou_pred": null,
+          "n": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.4,0.5)",
+          "bin_hi": 0.5,
+          "bin_lo": 0.4,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_sam_mask_iou_pred": null,
+          "n": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.5,0.6)",
+          "bin_hi": 0.6,
+          "bin_lo": 0.5,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_sam_mask_iou_pred": null,
+          "n": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.6,0.7)",
+          "bin_hi": 0.7,
+          "bin_lo": 0.6,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_sam_mask_iou_pred": null,
+          "n": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.7,0.8)",
+          "bin_hi": 0.8,
+          "bin_lo": 0.7,
+          "coverage": 0.0,
+          "gap": null,
+          "mean_sam_mask_iou_pred": null,
+          "n": 0
+        },
+        {
+          "accuracy": 0.5,
+          "bin": "[0.8,0.9)",
+          "bin_hi": 0.9,
+          "bin_lo": 0.8,
+          "coverage": 0.027972,
+          "gap": 0.362671,
+          "mean_sam_mask_iou_pred": 0.862671,
+          "n": 4
+        },
+        {
+          "accuracy": 0.395683,
+          "bin": "[0.9,1]",
+          "bin_hi": 1.0,
+          "bin_lo": 0.9,
+          "coverage": 0.972028,
+          "gap": 0.580672,
+          "mean_sam_mask_iou_pred": 0.976355,
+          "n": 139
+        }
+      ],
+      "high_pred_iou_hypothesis_test": {
+        "hypothesis": "high pred_iou => correct part",
+        "median_pred_iou_correct": 0.981934,
+        "median_pred_iou_wrong": 0.981934,
+        "thresholds": [
+          {
+            "accuracy": 0.395683,
+            "coverage_of_sam_used": 0.972028,
+            "n": 139,
+            "n_correct": 55,
+            "n_wrong": 84,
+            "threshold": 0.9
+          },
+          {
+            "accuracy": 0.40625,
+            "coverage_of_sam_used": 0.895105,
+            "n": 128,
+            "n_correct": 52,
+            "n_wrong": 76,
+            "threshold": 0.95
+          },
+          {
+            "accuracy": 0.413333,
+            "coverage_of_sam_used": 0.524476,
+            "n": 75,
+            "n_correct": 31,
+            "n_wrong": 44,
+            "threshold": 0.98
+          },
+          {
+            "accuracy": 0.5,
+            "coverage_of_sam_used": 0.083916,
+            "n": 12,
+            "n_correct": 6,
+            "n_wrong": 6,
+            "threshold": 0.99
+          }
+        ],
+        "verdict": "REJECTED: pred_iou>=0.95 has accuracy 0.406 on n=128 (median pred_iou correct 0.981934 vs wrong 0.981934); high pred_iou does not imply the correct part. This matches E1 (pred_iou~0.95+ even on wrong boxes); pred_iou measures box-mask fit."
+      },
+      "median_sam_mask_iou_pred_correct": 0.981934,
+      "median_sam_mask_iou_pred_wrong": 0.981934,
+      "n_excluded_null": 0,
+      "n_used": 143,
+      "quantity": "sam_mask_iou_pred",
+      "reliability_bins": [
+        {
+          "accuracy": null,
+          "bin": "[0,0.25)",
+          "bin_hi": 0.25,
+          "bin_lo": 0.0,
+          "mean_iou": null,
+          "mean_sam_mask_iou_pred": null,
+          "median_iou": null,
+          "n": 0,
+          "n_correct": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.25,0.45)",
+          "bin_hi": 0.45,
+          "bin_lo": 0.25,
+          "mean_iou": null,
+          "mean_sam_mask_iou_pred": null,
+          "median_iou": null,
+          "n": 0,
+          "n_correct": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.45,0.6)",
+          "bin_hi": 0.6,
+          "bin_lo": 0.45,
+          "mean_iou": null,
+          "mean_sam_mask_iou_pred": null,
+          "median_iou": null,
+          "n": 0,
+          "n_correct": 0
+        },
+        {
+          "accuracy": null,
+          "bin": "[0.6,0.75)",
+          "bin_hi": 0.75,
+          "bin_lo": 0.6,
+          "mean_iou": null,
+          "mean_sam_mask_iou_pred": null,
+          "median_iou": null,
+          "n": 0,
+          "n_correct": 0
+        },
+        {
+          "accuracy": 0.5,
+          "bin": "[0.75,0.9)",
+          "bin_hi": 0.9,
+          "bin_lo": 0.75,
+          "mean_iou": 0.389197,
+          "mean_sam_mask_iou_pred": 0.862671,
+          "median_iou": 0.463211,
+          "n": 4,
+          "n_correct": 2
+        },
+        {
+          "accuracy": 0.395683,
+          "bin": "[0.9,1]",
+          "bin_hi": 1.0,
+          "bin_lo": 0.9,
+          "mean_iou": 0.391305,
+          "mean_sam_mask_iou_pred": 0.976355,
+          "median_iou": 0.240879,
+          "n": 139,
+          "n_correct": 55
+        }
+      ],
+      "spearman_vs_correct": 0.077201,
+      "spearman_vs_iou": -0.03088
+    }
+  },
+  "recommended_confidence_policy": {
+    "basis": "dev-only threshold selection (grid above); eval numbers are validation of that policy, not used to choose thresholds",
+    "chosen_high": null,
+    "chosen_low": 0.35,
+    "policy": "No auto-proceed threshold: no dev grid t reached precision>=0.90 at coverage>=0.10 (best at coverage>=0.10: precision 0.481481 at t=0.45, n=27). Use detection score only as a low band: score<0.35 -> manual/refuse (dev accuracy below 0.35 = 0.142857, n_below=7 -- small-n, fragile); score>=0.35 -> preview-confirm. Do NOT auto-proceed at any detection-score threshold on this evidence. Do not use sam_mask_iou_pred as a correctness gate (see high_pred_iou test).",
+    "sam_mask_iou_pred_as_correctness_gate": "do not use (see sam high_pred_iou test)"
+  },
+  "split": {
+    "dev": {
+      "accuracy": 0.358209,
+      "mean_detection_score_correct": 0.474632,
+      "mean_detection_score_wrong": 0.444553,
+      "mean_iou": 0.353825,
+      "median_detection_score": 0.428831,
+      "median_detection_score_correct": 0.459006,
+      "median_detection_score_wrong": 0.42316,
+      "median_iou": 0.240879,
+      "n": 67,
+      "n_correct": 24,
+      "n_wrong": 43
+    },
+    "dev_entries": [
+      "B3",
+      "B5",
+      "B6",
+      "B7",
+      "B8",
+      "F2",
+      "P2",
+      "P4",
+      "coco_val2017_000000000885",
+      "coco_val2017_000000005060"
+    ],
+    "dev_n_entries": 10,
+    "dev_rows": 67,
+    "eval": {
+      "accuracy": 0.434211,
+      "mean_detection_score_correct": 0.558507,
+      "mean_detection_score_wrong": 0.488874,
+      "mean_iou": 0.424235,
+      "median_detection_score": 0.469358,
+      "median_detection_score_correct": 0.497025,
+      "median_detection_score_wrong": 0.438394,
+      "median_iou": 0.298454,
+      "n": 76,
+      "n_correct": 33,
+      "n_wrong": 43
+    },
+    "eval_entries": [
+      "B1",
+      "B2",
+      "B4",
+      "F1",
+      "F3",
+      "F4",
+      "P1",
+      "P3",
+      "coco_val2017_000000000785",
+      "coco_val2017_000000000872",
+      "coco_val2017_000000001000",
+      "coco_val2017_000000001268",
+      "coco_val2017_000000002532",
+      "coco_val2017_000000004765",
+      "coco_val2017_000000009448",
+      "coco_val2017_000000011699",
+      "coco_val2017_000000012639",
+      "coco_val2017_000000022479"
+    ],
+    "eval_n_entries": 18,
+    "eval_rows": 76,
+    "rule": "md5(entry_id.encode('utf-8')).digest()[0] % 2 == 0 -> dev, odd -> eval (per entry_id/image; all rows of an entry share its side)"
+  },
+  "spot_check": {
+    "bin_accuracy_brute_force": 0.510204,
+    "bin_accuracy_in_reliability_table": 0.510204,
+    "bin_checked": "[0.45,0.6) detection_score",
+    "bin_n_brute_force": 49,
+    "bin_n_correct_brute_force": 25,
+    "matches": true,
+    "overall_accuracy_brute_force": 0.398601,
+    "overall_n_brute_force": 143,
+    "overall_n_correct_brute_force": 57,
+    "status_correct_matches_iou_ge_0p5_mismatches": 0
+  },
+  "subsets": {
+    "left_right": {
+      "definition": "label in {arm_left, arm_right, leg_left, leg_right} or label startswith leg_front_ / leg_back_",
+      "labels_present": [
+        "arm_left",
+        "arm_right",
+        "leg_back_left",
+        "leg_back_right",
+        "leg_front_left",
+        "leg_front_right",
+        "leg_left",
+        "leg_right"
+      ],
+      "overall": {
+        "accuracy": 0.3125,
+        "mean_detection_score_correct": 0.449474,
+        "mean_detection_score_wrong": 0.415166,
+        "mean_iou": 0.299877,
+        "median_detection_score": 0.416708,
+        "median_detection_score_correct": 0.439136,
+        "median_detection_score_wrong": 0.411436,
+        "median_iou": 0.044916,
+        "n": 64,
+        "n_correct": 20,
+        "n_wrong": 44
+      },
+      "per_label": [
+        {
+          "accuracy": 0.071429,
+          "label": "arm_left",
+          "mean_detection_score_correct": 0.426979,
+          "mean_detection_score_wrong": 0.384663,
+          "mean_iou": 0.093553,
+          "median_detection_score": 0.391846,
+          "median_detection_score_correct": 0.426979,
+          "median_detection_score_wrong": 0.388734,
+          "median_iou": 3.7e-05,
+          "n": 14,
+          "n_correct": 1,
+          "n_wrong": 13
+        },
+        {
+          "accuracy": 0.428571,
+          "label": "arm_right",
+          "mean_detection_score_correct": 0.410151,
+          "mean_detection_score_wrong": 0.40008,
+          "mean_iou": 0.406004,
+          "median_detection_score": 0.408432,
+          "median_detection_score_correct": 0.410861,
+          "median_detection_score_wrong": 0.403076,
+          "median_iou": 0.456037,
+          "n": 14,
+          "n_correct": 6,
+          "n_wrong": 8
+        },
+        {
+          "accuracy": 0.0,
+          "label": "leg_back_left",
+          "mean_detection_score_correct": null,
+          "mean_detection_score_wrong": 0.43535,
+          "mean_iou": 0.0,
+          "median_detection_score": 0.43535,
+          "median_detection_score_correct": null,
+          "median_detection_score_wrong": 0.43535,
+          "median_iou": 0.0,
+          "n": 2,
+          "n_correct": 0,
+          "n_wrong": 2
+        },
+        {
+          "accuracy": 1.0,
+          "label": "leg_back_right",
+          "mean_detection_score_correct": 0.437744,
+          "mean_detection_score_wrong": null,
+          "mean_iou": 0.969156,
+          "median_detection_score": 0.437744,
+          "median_detection_score_correct": 0.437744,
+          "median_detection_score_wrong": null,
+          "median_iou": 0.969156,
+          "n": 2,
+          "n_correct": 2,
+          "n_wrong": 0
+        },
+        {
+          "accuracy": 0.0,
+          "label": "leg_front_left",
+          "mean_detection_score_correct": null,
+          "mean_detection_score_wrong": 0.425974,
+          "mean_iou": 0.000613,
+          "median_detection_score": 0.425974,
+          "median_detection_score_correct": null,
+          "median_detection_score_wrong": 0.425974,
+          "median_iou": 0.000613,
+          "n": 2,
+          "n_correct": 0,
+          "n_wrong": 2
+        },
+        {
+          "accuracy": 1.0,
+          "label": "leg_front_right",
+          "mean_detection_score_correct": 0.430958,
+          "mean_detection_score_wrong": null,
+          "mean_iou": 0.940343,
+          "median_detection_score": 0.430958,
+          "median_detection_score_correct": 0.430958,
+          "median_detection_score_wrong": null,
+          "median_iou": 0.940343,
+          "n": 2,
+          "n_correct": 2,
+          "n_wrong": 0
+        },
+        {
+          "accuracy": 0.214286,
+          "label": "leg_left",
+          "mean_detection_score_correct": 0.532184,
+          "mean_detection_score_wrong": 0.430044,
+          "mean_iou": 0.195391,
+          "median_detection_score": 0.428054,
+          "median_detection_score_correct": 0.569613,
+          "median_detection_score_wrong": 0.427277,
+          "median_iou": 0.0,
+          "n": 14,
+          "n_correct": 3,
+          "n_wrong": 11
+        },
+        {
+          "accuracy": 0.428571,
+          "label": "leg_right",
+          "mean_detection_score_correct": 0.461273,
+          "mean_detection_score_wrong": 0.451616,
+          "mean_iou": 0.403044,
+          "median_detection_score": 0.449,
+          "median_detection_score_correct": 0.46259,
+          "median_detection_score_wrong": 0.432129,
+          "median_iou": 0.241798,
+          "n": 14,
+          "n_correct": 6,
+          "n_wrong": 8
+        }
+      ]
+    },
+    "occluded": {
+      "not_occluded": {
+        "accuracy": 0.464286,
+        "mean_detection_score_correct": 0.539561,
+        "mean_detection_score_wrong": 0.479843,
+        "mean_iou": 0.436823,
+        "median_detection_score": 0.44977,
+        "median_detection_score_correct": 0.47862,
+        "median_detection_score_wrong": 0.427755,
+        "median_iou": 0.42233,
+        "n": 84,
+        "n_correct": 39,
+        "n_wrong": 45
+      },
+      "note": "occluded taken from row field 'occluded' (bool); rows with occluded not exactly True (incl. null) are in not_occluded",
+      "occluded": {
+        "accuracy": 0.305085,
+        "mean_detection_score_correct": 0.487724,
+        "mean_detection_score_wrong": 0.452302,
+        "mean_iou": 0.326356,
+        "median_detection_score": 0.449997,
+        "median_detection_score_correct": 0.483618,
+        "median_detection_score_wrong": 0.434041,
+        "median_iou": 0.159376,
+        "n": 59,
+        "n_correct": 18,
+        "n_wrong": 41
+      },
+      "occluded_auc_detection_score_to_correct": {
+        "auc": 0.631436,
+        "n": 59,
+        "n_correct": 18,
+        "n_wrong": 41,
+        "status": "ok"
+      }
+    },
+    "per_stratum_median_detection_score": [
+      {
+        "accuracy": 0.583333,
+        "mean_detection_score_correct": 0.83593,
+        "mean_detection_score_wrong": 0.859594,
+        "mean_iou": 0.595267,
+        "median_detection_score": 0.888452,
+        "median_detection_score_correct": 0.915507,
+        "median_detection_score_wrong": 0.861655,
+        "median_iou": 0.722192,
+        "n": 12,
+        "n_correct": 7,
+        "n_wrong": 5,
+        "stratum": "coco_gt"
+      },
+      {
+        "accuracy": 0.470588,
+        "mean_detection_score_correct": 0.540093,
+        "mean_detection_score_wrong": 0.482336,
+        "mean_iou": 0.465457,
+        "median_detection_score": 0.495646,
+        "median_detection_score_correct": 0.506406,
+        "median_detection_score_wrong": 0.487952,
+        "median_iou": 0.397328,
+        "n": 34,
+        "n_correct": 16,
+        "n_wrong": 18,
+        "stratum": "illustration_flat"
+      },
+      {
+        "accuracy": 0.15625,
+        "mean_detection_score_correct": 0.467133,
+        "mean_detection_score_wrong": 0.446531,
+        "mean_iou": 0.184449,
+        "median_detection_score": 0.435963,
+        "median_detection_score_correct": 0.47862,
+        "median_detection_score_wrong": 0.434041,
+        "median_iou": 0.053134,
+        "n": 32,
+        "n_correct": 5,
+        "n_wrong": 27,
+        "stratum": "pixel_art"
+      },
+      {
+        "accuracy": 0.446154,
+        "mean_detection_score_correct": 0.448042,
+        "mean_detection_score_wrong": 0.419472,
+        "mean_iou": 0.41657,
+        "median_detection_score": 0.42316,
+        "median_detection_score_correct": 0.450087,
+        "median_detection_score_wrong": 0.408602,
+        "median_iou": 0.410001,
+        "n": 65,
+        "n_correct": 29,
+        "n_wrong": 36,
+        "stratum": "render3d"
+      }
+    ]
+  },
+  "three_quantities": {
+    "detection_score": {
+      "analysed_as": "predictor of correct (IoU>=0.5)",
+      "meaning": "GroundingDINO detection score for the prompted part; eval script copies Confidence.detection.",
+      "segmentation_json_field": "detection_score"
+    },
+    "label_confidence": {
+      "engine_construction": "Confidence(detection=score, label=score, mask_iou_pred=iou) -- same score variable",
+      "evidence": {
+        "line": 446,
+        "path": "src/sement/providers/grounding_sam.py",
+        "text": "confidence=Confidence(detection=score, label=score, mask_iou_pred=iou),"
+      },
+      "meaning": "Confidence.label. Absent as a separate field in segmentation.json rows.",
+      "relation": "(a) detection == (c) label by construction; not analysed separately, never merged as independent evidence",
+      "segmentation_json_field": null,
+      "verified_in_grounding_sam_py": true
+    },
+    "sam_mask_iou_pred": {
+      "analysed_as": "predictor of correct (IoU>=0.5), hypothesis-tested below",
+      "meaning": "SAM predicted mask IoU (box-mask fit), copied from Confidence.mask_iou_pred; NOT a part-correctness score.",
+      "segmentation_json_field": "sam_mask_iou_pred"
+    }
+  }
+}
