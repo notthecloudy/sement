@@ -1,0 +1,21 @@
+# Goals and non-goals
+
+## Goals (PoC)
+
+- Project format: source blob + manifest (characters, regions, landmarks, relations, ops, `head_op`) in a directory; SHA-256 CAS blobs (`store.py:CASStore`).
+- Manual mask import → first-class regions with bbox, appearance (Lab stats), confidence slots, provenance (`providers/manual.py`, `appearance.py`).
+- Three typed ops through one plan/preview/commit lifecycle: `color` recolour, `warp` axial stretch, `fill` classical inpaint (`engine.py:build_plan/execute_plan/commit`).
+- Hard preservation gate: composite outside `affected` byte-identical, asserted inside `execute_plan` before any blob is stored.
+- Undo/redo via `head_op` pointer; commit-after-undo truncates redo tail.
+- Honest registry: `sement capabilities` lists available vs `missing_weights` providers with licence + VRAM estimate.
+- CLI (13 verbs, JSON stdout, JSON errors on stderr, exit 1) as reference consumer; MCP planned on same engine API.
+
+## Non-goals (PoC)
+
+- No ML segmentation/inpainting providers landed yet (registry entries `grounding-sam`, `sd2-inpaint` are `missing_weights` placeholders, version `0`).
+- No GUI canvas editor. Planned: Gradio thin client first, Tauri later (see framework-comparison).
+- No warp re-layering/occlusion resolution: warp does not reorder overlapping regions.
+- No blob GC, no branching history DAG, no multi-op chained plans, no plugin loading.
+- No composite confidence/style score, no calibrated thresholds (0.45 gate is uncalibrated; see metrics.md).
+- No bundled weights, no scraped images, no training/fine-tuning, no cloud, no auth/DB/queue.
+- No natural-language edit planning. Typed structured ops only (CLI/MCP args).
