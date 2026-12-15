@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from conftest import rect_mask, shirt_image, write_png
@@ -227,6 +228,68 @@ def test_preview_warp_fill_discard_and_no_target(tmp_path):
         ms.preview_recolour(ws, "proj", {"label": "nope"}, "#FF0000"), "E_NO_TARGET"
     )
     _assert_error(ms.preview_recolour(ws, "proj", {}, "#FF0000"), "E_NO_TARGET")
+
+
+def test_preview_fill_sd_missing_weights_structured_error(tmp_path, monkeypatch):
+    monkeypatch.delenv("SEMENT_SD_INPAINT_MODEL", raising=False)
+    ws = tmp_path / "ws"
+    _setup_project(ws)
+    assert ms.current_info(ws, "proj")["head_op"] == -1
+
+    res = ms.preview_fill(
+        ws, "proj", {"label": "shirt"},
+        provider="sd-inpaint", prompt="short black hair", seed=42,
+    )
+    _assert_error(res, "E_PROVIDER_MISSING")
+    assert ms.current_info(ws, "proj")["head_op"] == -1
+    assert not (ws / "proj" / "pending.json").exists()
+
+
+def test_preview_fill_sd_fake_provider_preview_and_commit(tmp_path, monkeypatch):
+    import sement.engine as engine_mod
+
+    from sement.providers.base import ProviderInfo
+
+    seen = {}
+
+    class FakeSd:
+        def inpaint(self, image, mask, params=None):
+            seen.update(params or {})
+            out = np.array(image, copy=True)
+            out[np.asarray(mask) > 0] = (10, 20, 30)
+            return out, None, {
+                "provider": "sd-inpaint", "provider_id": "sd-inpaint",
+                "degraded": False, "seed": (params or {}).get("seed"),
+            }
+
+    info = ProviderInfo(id="sd-inpaint", kind="inpaint", version="1",
+                        licence_spdx="CreativeML-OpenRAIL-M",
+                        status="available", reason=None)
+    monkeypatch.setattr(engine_mod, "get_provider_info", lambda pid: info)
+    monkeypatch.setattr(engine_mod, "get_provider", lambda pid: FakeSd())
+
+    ws = tmp_path / "ws"
+    _setup_project(ws)
+
+    # "sd" alias must canonicalize to the sd-inpaint plan.
+    res = ms.preview_fill(
+        ws, "proj", {"label": "shirt"},
+        provider="sd", prompt="short black hair", seed=42,
+    )
+    assert "error_code" not in res, res
+    assert res["provider"] == "sd-inpaint"
+    assert res["actual_provider"] == "sd-inpaint"
+    assert res["metrics"]["provider"] == "sd-inpaint"
+    assert res["metrics"]["degraded"] is False
+    assert res["degraded"] is False
+    assert res["committed"] is False
+    assert seen["prompt"] == "short black hair" and seen["seed"] == 42
+    assert (ws / "proj" / "pending.json").exists()
+    assert ms.current_info(ws, "proj")["head_op"] == -1
+
+    committed = ms.commit_preview(ws, "proj", res["result_id"])
+    assert committed["committed"] is True, committed
+    assert committed["head_op"] == 0
 
 
 def _stdio_smoke(ws: Path) -> dict:

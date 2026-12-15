@@ -1,4 +1,4 @@
-# Migration strategy (pending-E1/E2)
+# Migration strategy (E1/E2 measured — see [evaluation/results.md](../evaluation/results.md), [final-report.md](../final-report.md))
 
 Strangler/progressive path; PoC projects remain valid throughout (schema v1, `extra="ignore"`).
 

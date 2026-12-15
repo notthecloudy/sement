@@ -1,6 +1,6 @@
 # Implementation roadmap (M1–M6, gated by E1/E2/E3)
 
-Order: masks → pixels → structure (`research-gaps.md`). A milestone ships only when its exit criteria (evidence) exist, not on schedule.
+Order: masks → pixels → structure (`research-gaps.md`). A milestone ships only when its exit criteria (evidence) exist, not on schedule. E1/E2 spikes are measured (see [evaluation/results.md](../evaluation/results.md), [final-report.md](../final-report.md)); the GT-mask IoU M-gate and E3 warp sign-off remain outstanding.
 
 | Milestone | Scope | Gate | Exit criteria |
 |---|---|---|---|

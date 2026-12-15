@@ -18,7 +18,7 @@ Status: **Implemented** (`sement-mcp`, stdio transport, `mcp==2.3.0` pinned in c
 | `export_image` | current head image | writes inside workspace, returns path + sha256 |
 | `current_info` | manifest/blob snapshot | head_op, blob shas, image size |
 
-Edit ops map to preview tools returning `Result` dicts (metrics, degraded) so MCP clients preview before commit — same lifecycle as CLI, no bypass. Known asymmetry: `preview_fill` currently exercises the classical (`classical-telea`) path with `degraded` forced true in its reporting; it exposes no provider/prompt/seed arguments — SD/LaMa fill selection lives at engine-request level (`params.prompt`/`seed`), not in MCP tool args.
+Edit ops map to preview tools returning `Result` dicts (metrics, degraded) so MCP clients preview before commit — same lifecycle as CLI, no bypass. `preview_fill` defaults to the classical (`classical-telea`) path (`degraded` true from provider metrics) and accepts `provider`/`prompt`/`negative_prompt`/`seed`/`steps`/`guidance` args (aliases `sd`/`generative` → `sd-inpaint`); generative fills report `degraded` false, and a missing provider returns the structured `E_PROVIDER_MISSING` error with no pending result written.
 
 ## `analyse` extension behaviour (landed)
 

@@ -29,5 +29,5 @@ Re-check head/stale (race guard). Run op → candidate (+uncertainty for warp). 
 1. `color` deterministic Lab shift — landed, `degraded=False`.
 2. `warp` axial stretch — landed, `degraded` iff holes.
 3. `fill` classical Telea — landed, always `degraded=True`.
-4. LaMa ONNX erase — planned (pending-E2 era).
-5. SD1.5 diffusion inpaint — planned (pending-E2), user-downloaded OpenRAIL weights.
+4. LaMa ONNX erase — landed, `degraded=False`, env-resolved weights (E2 measured; see [evaluation/results.md](../evaluation/results.md)).
+5. SD1.5 diffusion inpaint — landed, user-downloaded OpenRAIL weights, pixel_art refused (E2 PASS; see [evaluation/results.md](../evaluation/results.md), [final-report.md](../final-report.md)).

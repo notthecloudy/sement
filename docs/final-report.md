@@ -23,13 +23,12 @@ and left undone. Evidence: [evaluation/results.md](evaluation/results.md),
 - **Measured:** E1 segmentation spike run (kill criterion not evaluable — no
   ground-truth masks); E2 generative spike **PASS** (19.07 s, 1259.6 MB
   inference peak vs 60 s kill line); synthetic benchmark 12/12 with
-  outside-diff zero. Light test suite: **79 passed, 3 skipped** (env-gated
+  outside-diff zero. Light test suite: **83 passed, 3 skipped** (env-gated
   real integrations). Generative-mode provider runs reported in
   [evaluation/results.md](evaluation/results.md).
 - **Not built / not proven:** any GUI; multi-character `analyse`; calibrated
   confidence; ground-truth IoU on anime (the M-gate); real-image perfect-mask
-  warp (E3 spike); a safety-filtering decision for `sd-inpaint`;
-  prompt/seed flags on CLI `fill` or MCP `preview_fill`.
+  warp (E3 spike); a safety-filtering decision for `sd-inpaint`.
 
 ## 2. Research findings
 
@@ -65,12 +64,12 @@ runtime downloads anywhere in engine/CLI.
 
 | Feature | Where | Verified by |
 |---|---|---|
-| init / inspect / history / capabilities | CLI + MCP | light suite (79 passed, 3 skipped) |
+| init / inspect / history / capabilities | CLI + MCP | light suite (83 passed, 3 skipped) |
 | manual mask import | CLI `import-masks`, MCP `import_manual_masks` | light suite |
 | `analyse` auto-segmentation | CLI `analyse`, MCP `analyse`, engine | grounding-sam run 17 passed incl. real integration; photo smoke reproduced E1 exactly |
 | recolour / warp / fill preview→commit | CLI verbs, MCP `preview_*`/`commit_preview` | light suite + benchmark 12/12 |
 | lama-onnx fill | `--provider lama-onnx` (alias `lama`) | 18 passed with env / 17+1 skipped without |
-| sd-inpaint fill | engine params `prompt`/`seed` (see §3.4 note) | 26 passed incl. real integration |
+| sd-inpaint fill | CLI `fill --prompt/--seed/...` flags + MCP `preview_fill` provider/prompt args (engine params) | 26 passed incl. real integration |
 | undo / redo / export / save-reload | CLI + MCP | light suite |
 | synthetic benchmark harness | `experiments/benchmark.py` | 12/12, repeat hashes matched |
 
@@ -111,13 +110,12 @@ uv run python -m sement fill ./proj --region region-1 --provider lama-onnx
 uv run python -m sement commit ./proj --result <result_id>
 uv run python -m sement export ./proj ./out.png
 
-# NOTE on sd fill: prompt/seed are engine request params (params dict:
-# prompt=..., seed=...; provider defaults seed 42). The CLI fill verb has
-# --provider but no --prompt/--seed flags, and MCP preview_fill takes no
-# provider/prompt/seed arguments (classical path) — SD fill today goes
-# through the Python engine API. See poc/usage.md.
+# NOTE on sd fill: CLI fill takes --prompt/--negative-prompt/--seed/--steps/
+# --guidance (unset -> provider defaults: negative_prompt "", seed 42,
+# steps 20, guidance 7.5); MCP preview_fill takes the same names as args
+# (provider aliases sd/generative -> sd-inpaint). See poc/usage.md.
 
-uv run pytest   # light env: 79 passed, 3 skipped (env-gated real lama/sd/grounding)
+uv run pytest   # light env: 83 passed, 3 skipped (env-gated real lama/sd/grounding)
 
 # spikes / harness (experiments/, outputs to caller-chosen dirs — never /tmp venvs)
 uv run python experiments/e1_spike.py --samples <dir> --out <dir>
@@ -138,8 +136,8 @@ synthetic (mechanics only, not semantic quality); LaMa outside max 0.
 | Item | Implemented | Proposed / not done |
 |---|---|---|
 | Engine core (manifest/CAS, ops, preview/commit, undo/redo) | ✅ | branching undo, blob GC |
-| CLI verb set incl. `analyse`, `capabilities` | ✅ | `--prompt/--seed` on `fill` |
-| MCP server, 15 tools, stdio | ✅ | provider/prompt/seed args on `preview_fill` |
+| CLI verb set incl. `analyse`, `capabilities` | ✅ incl. `--prompt/--seed` on `fill` | — |
+| MCP server, 15 tools, stdio | ✅ incl. provider/prompt/seed args on `preview_fill` | — |
 | Providers behind registry | ✅ 7 ids (above) | OWLv2 detector / MobileSAM CPU fallbacks (ADR-0002, not landed) |
 | Grounding-sam / lama-onnx / sd-inpaint weights handling | ✅ env-resolved, never downloaded | bundled weights (licence-barred for SD; not planned) |
 | GUI | ❌ none | Gradio thin client → Tauri shell, later, as engine consumers |
@@ -197,7 +195,7 @@ a72fda3 docs: editing/reconstruction, character representation, research gaps, b
 
 ### 6.2 Tests and dependencies
 
-- Light env: **79 passed, 3 skipped** (env-gated real integrations).
+- Light env: **83 passed, 3 skipped** (env-gated real integrations).
   Generative-mode: grounding-sam 17 passed incl. real; sd-inpaint 26 passed
   incl. real; lama-onnx 18 passed with env / 17 passed + 1 skipped without.
 - Core deps: numpy, Pillow, opencv-python-headless, pydantic>=2,

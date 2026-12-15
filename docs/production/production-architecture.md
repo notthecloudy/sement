@@ -1,4 +1,4 @@
-# Production architecture (target, pending-E1/E2)
+# Production architecture (target; E1/E2 measured — see [evaluation/results.md](../evaluation/results.md), [final-report.md](../final-report.md))
 
 Target shape, not current state. Current = CLI + engine core (see architecture/).
 

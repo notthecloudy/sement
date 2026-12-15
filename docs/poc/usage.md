@@ -55,17 +55,21 @@ uv run python -m sement inspect ./proj                           # full manifest
 uv run python -m sement capabilities                             # availability snapshot
 ```
 
-**SD fill (`--provider sd-inpaint`) prompt/seed:** `prompt` (required,
-non-empty) and `seed` (default 42) are engine/provider params, **not CLI
-flags** — the CLI `fill` verb accepts `--provider` but has no `--prompt` /
-`--seed` options, and MCP `preview_fill` takes no provider/prompt/seed args
-(classical path). Drive SD fill via the Python engine API:
+**SD fill (`--provider sd-inpaint`):** `fill` takes `--prompt` (required,
+non-empty for sd-inpaint), `--negative-prompt`, `--seed`, `--steps`, and
+`--guidance` flags; unset values keep provider defaults (`negative_prompt`
+"", `seed` 42, `steps` 20, `guidance` 7.5). MCP `preview_fill` takes the
+same names as args (`provider=`, `prompt=`, `negative_prompt=`, `seed=`,
+`steps=`, `guidance=`; aliases `sd`/`generative` resolve to `sd-inpaint`):
+
+```fish
+uv run python -m sement fill ./proj --region region-1 --provider sd-inpaint \
+  --prompt "short black hair" --seed 42   # unavailable provider: E_PROVIDER_MISSING, nothing written
+```
 
 ```python
-engine.preview({
-    "op": "fill", "region_id": "region-1", "provider_id": "sd-inpaint",
-    "params": {"prompt": "short black hair", "seed": 42, "feather_px": 2.0},
-})
+preview_fill(ws, "proj", {"region_id": "region-1"},
+             provider="sd-inpaint", prompt="short black hair", seed=42)
 ```
 
 SD fill requires CUDA + `SEMENT_SD_INPAINT_MODEL`, refuses `pixel_art`

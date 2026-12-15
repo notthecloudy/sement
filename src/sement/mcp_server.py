@@ -176,6 +176,15 @@ def _float_or_none(value: Any, name: str) -> float | None:
         raise _ToolError("E_INVALID_REGION", f"{name} must be a number") from exc
 
 
+def _int_or_none(value: Any, name: str) -> int | None:
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError) as exc:
+        raise _ToolError("E_INVALID_REGION", f"{name} must be an integer") from exc
+
+
 # ---------------------------------------------------------------------------
 # plain tool implementations: (workspace, ...) -> dict/list, errors as dicts
 
@@ -404,6 +413,9 @@ def _preview(
     sel = _selector(selector, **kw)
     engine, proj = _load_engine(ws, project)
     request: dict[str, Any] = {"op": op, "params": params, **sel}
+    provider = kw.get("provider_id") or kw.get("provider")
+    if provider:
+        request["provider_id"] = canonical_provider_id(str(provider))
     if kw.get("confirm_low_confidence"):
         request["confirm_low_confidence"] = True
     result = engine.preview(request)
@@ -414,7 +426,9 @@ def _preview(
     metrics = dict(result.metrics or {})
     metrics["degraded"] = bool(metrics.get("degraded", result.degraded))
     if op == "fill":
-        metrics["degraded"] = True
+        # Classical provider metrics already carry degraded=True; generative
+        # (sd-inpaint/lama) metrics carry False. Trust the provider metrics.
+        metrics.setdefault("provider", result.actual_provider)
     return {
         "result_id": result.result_id,
         "plan_id": result.plan_id,
@@ -488,6 +502,12 @@ def preview_fill(
     project: str,
     selector: Any = None,
     feather_px: float | None = None,
+    provider: str | None = None,
+    prompt: str | None = None,
+    negative_prompt: str | None = None,
+    seed: int | None = None,
+    steps: int | None = None,
+    guidance: float | None = None,
     **kw: Any,
 ) -> dict[str, Any]:
     try:
@@ -495,7 +515,33 @@ def preview_fill(
         f = _float_or_none(feather_px if feather_px is not None else kw.get("feather_px"), "feather_px")
         if f is not None:
             params["feather_px"] = f
-        return _preview(workspace, project, selector, "fill", params, **kw)
+        # Generative params: only provided values are threaded; unset values
+        # fall back to provider defaults. provider=None keeps the classical
+        # default path unchanged. Aliases resolve in _preview/engine.
+        chosen_provider = provider if provider is not None else (
+            kw.get("provider_id") or kw.get("provider")
+        )
+        chosen_prompt = prompt if prompt is not None else kw.get("prompt")
+        if chosen_prompt is not None:
+            params["prompt"] = str(chosen_prompt)
+        chosen_negative = negative_prompt if negative_prompt is not None else kw.get("negative_prompt")
+        if chosen_negative is not None:
+            params["negative_prompt"] = str(chosen_negative)
+        chosen_seed = _int_or_none(seed if seed is not None else kw.get("seed"), "seed")
+        if chosen_seed is not None:
+            params["seed"] = chosen_seed
+        chosen_steps = _int_or_none(steps if steps is not None else kw.get("steps"), "steps")
+        if chosen_steps is not None:
+            params["steps"] = chosen_steps
+        chosen_guidance = _float_or_none(
+            guidance if guidance is not None else kw.get("guidance"), "guidance"
+        )
+        if chosen_guidance is not None:
+            params["guidance"] = chosen_guidance
+        preview_kw = dict(kw)
+        if chosen_provider is not None:
+            preview_kw["provider_id"] = chosen_provider
+        return _preview(workspace, project, selector, "fill", params, **preview_kw)
     except Exception as exc:
         return _error_dict(exc)
 
@@ -640,8 +686,14 @@ class WorkspaceTools:
                             feather_px=feather_px, **kw)
 
     def preview_fill(self, project: str, selector: Any = None,
-                     feather_px: float | None = None, **kw: Any) -> dict[str, Any]:
-        return preview_fill(self.workspace, project, selector, feather_px=feather_px, **kw)
+                     feather_px: float | None = None, provider: str | None = None,
+                     prompt: str | None = None, negative_prompt: str | None = None,
+                     seed: int | None = None, steps: int | None = None,
+                     guidance: float | None = None, **kw: Any) -> dict[str, Any]:
+        return preview_fill(self.workspace, project, selector, feather_px=feather_px,
+                            provider=provider, prompt=prompt,
+                            negative_prompt=negative_prompt, seed=seed, steps=steps,
+                            guidance=guidance, **kw)
 
     def commit_preview(self, project: str, result_id: str) -> dict[str, Any]:
         return commit_preview(self.workspace, project, result_id)
@@ -742,9 +794,18 @@ def register_tools(server: Any, workspace: str | Path) -> Any:
         project: str,
         selector: dict[str, Any],
         feather_px: float | None = None,
+        provider: str | None = None,
+        prompt: str | None = None,
+        negative_prompt: str | None = None,
+        seed: int | None = None,
+        steps: int | None = None,
+        guidance: float | None = None,
     ) -> dict[str, Any]:
-        """Preview a classical (degraded) fill without committing."""
-        return tools.preview_fill(project, selector, feather_px=feather_px)
+        """Preview a fill without committing (classical default; sd-inpaint generative)."""
+        return tools.preview_fill(
+            project, selector, feather_px=feather_px, provider=provider, prompt=prompt,
+            negative_prompt=negative_prompt, seed=seed, steps=steps, guidance=guidance,
+        )
 
     def commit_preview_tool(project: str, result_id: str) -> dict[str, Any]:
         """Commit a pending preview result."""

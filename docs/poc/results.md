@@ -42,7 +42,7 @@ it is not a provider and appears in no current registry output.
 ## Platform features: verification status
 
 Counts are orchestrator-verified (not rerun for docs):
-**light env 79 passed, 3 skipped** (env-gated real lama/sd/grounding integrations);
+**light env 83 passed, 3 skipped** (env-gated real lama/sd/grounding integrations);
 generative-mode runs: grounding-sam **17 passed** incl. real integration,
 sd-inpaint **26 passed** incl. real, lama **18 passed** with env
 (**17 passed + 1 skipped** without). Provider counts are separate runs.

@@ -8,7 +8,7 @@ export PATH="$HOME/.local/bin:$PATH"   # uv user-local install
 uv sync --extra dev                    # creates .venv pinned to 3.12 (>=3.12,<3.13)
 uv sync --extra generative             # optional ML extra (torch stack + diffusers)
 uv run python -m sement --help
-uv run pytest                          # light env: 79 passed, 3 skipped (env-gated real integrations)
+uv run pytest                          # light env: 83 passed, 3 skipped (env-gated real integrations)
 uv run sement-mcp --workspace .        # MCP stdio server (15 tools), optional
 ```
 

@@ -133,6 +133,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("project_dir")
     _selector_args(p)
     p.add_argument("--feather", type=float, default=2.0, dest="feather")
+    # SD generative params: unset -> provider defaults (prompt required by
+    # sd-inpaint provider); only provided values are threaded through.
+    p.add_argument("--prompt", default=None)
+    p.add_argument("--negative-prompt", dest="negative_prompt", default=None)
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--steps", type=int, default=None)
+    p.add_argument("--guidance", type=float, default=None)
     p.add_argument("--commit", action="store_true")
     p.add_argument("--preview", nargs="?", const="__default__", default=None)
 
@@ -258,12 +265,17 @@ def _dispatch(args) -> int:
         return 0
 
     if cmd == "fill":
+        fill_params = {"feather_px": args.feather}
+        for key in ("prompt", "negative_prompt", "seed", "steps", "guidance"):
+            value = getattr(args, key, None)
+            if value is not None:
+                fill_params[key] = value
         request = {
             "op": "fill", "region_id": args.region, "label": args.label,
             "character_id": args.character_id,
             "confirm_low_confidence": args.confirm_low_confidence,
             "provider_id": args.provider_id,
-            "params": {"feather_px": args.feather},
+            "params": fill_params,
         }
         _print(_run_op(args, project_dir, request))
         return 0

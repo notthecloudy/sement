@@ -20,7 +20,7 @@ estimated. Where a quantity was not isolated, this doc says so.
 | transformers / diffusers / torchvision | generative extra: `transformers>=5.27.1`, `diffusers==0.43.0`, `torchvision==0.21.0` |
 
 Test-suite counts (orchestrator-verified, no rerun for this doc):
-light environment **79 passed, 3 skipped** (env-gated real
+light environment **83 passed, 3 skipped** (env-gated real
 lama/sd/grounding-sam integrations). Generative-mode provider runs:
 grounding-sam **17 passed** incl. real integration; sd-inpaint **26 passed**
 incl. real; lama **18 passed** with env / **17 passed + 1 skipped** without.
