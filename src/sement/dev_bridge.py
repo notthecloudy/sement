@@ -6,14 +6,24 @@ the real engine without the MCP SDK or a packaged sidecar.
 
 Endpoints
 ---------
-- ``GET /health`` -> ``{"status": "ok", "workspace": ..., "methods": [...]}``
+- ``GET /health`` -> ``{"status": "ok", "engine_version": ...,
+  "schema_version": 2, "workspace": ..., "methods": [...]}``
 - ``POST /rpc`` with ``{"method": str, "params": object, "id": ...}``
   dispatching to the whitelisted ``WorkspaceTools`` methods only.
   Replies are JSON-RPC 2.0 shaped: ``{"jsonrpc": "2.0", "id": ...,
   "result": ...}`` or ``{"error": {"code", "error_code", "message"}}``.
   A tool returning an ``{"error_code": ...}`` dict is surfaced as the
   JSON-RPC error (error_code preserved verbatim).
+- ``POST /upload`` with ``{"name": str, "data_base64": str}`` writing an
+  image under ``<workspace>/uploads/``; replies
+  ``{"path": "uploads/<name>", "sha256": ..., "size": ...}``. Errors use
+  the same nested ``{"error": {"code", "error_code", "message"}}`` shape.
 - ``GET /file?path=<workspace-relative>`` confined file serving.
+
+CORS: the server binds 127.0.0.1 only. ``Access-Control-Allow-Origin``
+is reflected only when the request ``Origin`` host is ``localhost`` or
+``127.0.0.1`` (any port); all responses carry ``Vary: Origin``.
+``OPTIONS`` preflight replies 204 for local origins.
 
 There is deliberately no shell execution and no generic-filesystem RPC:
 only the ``WorkspaceTools`` public methods are callable, and every
@@ -25,21 +35,45 @@ Launch: ``python -m sement.dev_bridge --workspace <DIR> [--port 8765]``
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
+import hashlib
 import json
 import mimetypes
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from . import __version__ as _PACKAGE_VERSION
 from .mcp_server import WorkspaceTools, _inside, _ws
 
 __all__ = [
+    "ENGINE_VERSION",
     "METHODS",
+    "SCHEMA_VERSION",
+    "UPLOAD_EXTENSIONS",
+    "UPLOAD_MAX_BYTES",
+    "UPLOAD_MAX_ENV",
+    "UploadError",
     "create_server",
     "dispatch",
+    "handle_upload",
     "main",
 ]
+
+#: Reported by GET /health. Mirrors sement.__version__ (pyproject).
+ENGINE_VERSION = _PACKAGE_VERSION
+#: Mirrors schema.ProjectManifest.schema_version default.
+SCHEMA_VERSION = 2
+
+#: Default decoded-size cap for POST /upload (25 MiB).
+UPLOAD_MAX_BYTES = 25 * 1024 * 1024
+#: Env var overriding UPLOAD_MAX_BYTES when set (invalid value -> 400).
+UPLOAD_MAX_ENV = "SEMENT_BRIDGE_MAX_UPLOAD_BYTES"
+#: Image extensions accepted by POST /upload (case-insensitive).
+UPLOAD_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 
 #: Whitelist: WorkspaceTools public tool methods only (no shell, no fs).
 METHODS = (
@@ -135,6 +169,97 @@ def _serve_file(workspace: Path, raw_path: str) -> tuple[int, bytes, str]:
     return 200, cand.read_bytes(), ctype
 
 
+class UploadError(Exception):
+    def __init__(self, status: int, error_code: str, message: str):
+        super().__init__(message)
+        self.status = status
+        self.error_code = error_code
+        self.message = message
+
+
+def _upload_error_body(exc: UploadError) -> dict[str, Any]:
+    # Same nested shape as the RPC error envelope: code mirrors error_code.
+    return {"error": {"code": exc.error_code, "error_code": exc.error_code, "message": exc.message}}
+
+
+def _max_upload_bytes() -> int:
+    raw = os.environ.get(UPLOAD_MAX_ENV)
+    if raw is None:
+        return UPLOAD_MAX_BYTES
+    try:
+        value = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise UploadError(
+            400, "E_INVALID_UPLOAD", f"{UPLOAD_MAX_ENV} is not an integer: {raw!r}"
+        ) from exc
+    if value < 0:
+        raise UploadError(400, "E_INVALID_UPLOAD", f"{UPLOAD_MAX_ENV} must be >= 0: {raw!r}")
+    return value
+
+
+def _upload_name(name: Any) -> str:
+    """Validate (never silently rename) an upload file name."""
+    if not isinstance(name, str) or not name.strip():
+        raise UploadError(400, "E_INVALID_PATH", "name required")
+    if any(ord(c) < 32 or ord(c) == 127 for c in name):
+        raise UploadError(400, "E_INVALID_PATH", f"name contains control characters: {name!r}")
+    if "/" in name or "\\" in name:
+        raise UploadError(400, "E_INVALID_PATH", f"name must be a plain file name: {name!r}")
+    p = Path(name)
+    if p.name != name or name in (".", "..") or p.stem in ("", ".", ".."):
+        raise UploadError(400, "E_INVALID_PATH", f"name must be a plain file name: {name!r}")
+    if p.suffix.lower() not in UPLOAD_EXTENSIONS:
+        raise UploadError(
+            400,
+            "E_UNSUPPORTED_TYPE",
+            f"unsupported extension {p.suffix!r}; allowed: {sorted(UPLOAD_EXTENSIONS)}",
+        )
+    return name
+
+
+def handle_upload(workspace: Path, payload: Any) -> dict[str, Any]:
+    """Validate + store one base64 upload under <workspace>/uploads/.
+
+    Idempotent on identical content (same sha256 reuses the path);
+    different content under the same name gets ``-1``, ``-2``, ...
+    suffixes before the extension. Raises UploadError on any misuse.
+    """
+    if not isinstance(payload, dict):
+        raise UploadError(400, "E_INVALID_UPLOAD", "request body must be an object")
+    name = _upload_name(payload.get("name"))
+    data_b64 = payload.get("data_base64")
+    if not isinstance(data_b64, str):
+        raise UploadError(400, "E_INVALID_UPLOAD", "data_base64 required")
+    try:
+        data = base64.b64decode(data_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise UploadError(400, "E_INVALID_UPLOAD", f"invalid base64: {exc}") from exc
+    cap = _max_upload_bytes()
+    if len(data) > cap:
+        raise UploadError(
+            413, "E_UPLOAD_TOO_LARGE", f"upload is {len(data)} bytes; limit is {cap}"
+        )
+    digest = hashlib.sha256(data).hexdigest()
+    ws = Path(workspace).resolve()
+    uploads_dir = ws / "uploads"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    stem, suffix = Path(name).stem, Path(name).suffix
+    candidate = uploads_dir / name
+    counter = 0
+    while True:
+        resolved = candidate.resolve()
+        if resolved != ws and ws not in resolved.parents:
+            raise UploadError(403, "E_INVALID_PATH", f"upload escapes workspace: {name!r}")
+        if not candidate.exists():
+            candidate.write_bytes(data)
+            break
+        if hashlib.sha256(candidate.read_bytes()).hexdigest() == digest:
+            break  # identical content already stored: reuse path
+        counter += 1
+        candidate = uploads_dir / f"{stem}-{counter}{suffix}"
+    return {"path": f"uploads/{candidate.name}", "sha256": digest, "size": len(data)}
+
+
 def make_handler(workspace: Path):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -143,12 +268,36 @@ def make_handler(workspace: Path):
         def log_message(self, fmt: str, *args: Any) -> None:  # keep logs quiet
             pass
 
+        def _cors_origin(self) -> str | None:
+            """Reflect Origin only for loopback hosts (localhost/127.0.0.1)."""
+            origin = self.headers.get("Origin") or ""
+            parsed = urlparse(origin)
+            if parsed.scheme in ("http", "https") and parsed.hostname in ("localhost", "127.0.0.1"):
+                return origin
+            return None
+
         def _send(self, status: int, body: bytes, ctype: str) -> None:
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Vary", "Origin")
+            acao = self._cors_origin()
+            if acao:
+                self.send_header("Access-Control-Allow-Origin", acao)
             self.end_headers()
-            self.wfile.write(body)
+            if body:
+                self.wfile.write(body)
+
+        def do_OPTIONS(self) -> None:
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.send_header("Vary", "Origin")
+            acao = self._cors_origin()
+            if acao:
+                self.send_header("Access-Control-Allow-Origin", acao)
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.end_headers()
 
         def _send_json(self, status: int, payload: Any) -> None:
             self._send(status, json.dumps(payload).encode(), "application/json")
@@ -160,6 +309,8 @@ def make_handler(workspace: Path):
                     200,
                     {
                         "status": "ok",
+                        "engine_version": ENGINE_VERSION,
+                        "schema_version": SCHEMA_VERSION,
                         "workspace": str(workspace),
                         "methods": list(METHODS),
                     },
@@ -183,6 +334,26 @@ def make_handler(workspace: Path):
 
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
+            if parsed.path == "/upload":
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length) if length else b""
+                try:
+                    payload = json.loads(raw.decode() or "{}")
+                except (ValueError, UnicodeDecodeError) as exc:
+                    err = UploadError(400, "E_INVALID_UPLOAD", f"invalid JSON: {exc}")
+                    self._send_json(400, _upload_error_body(err))
+                    return
+                try:
+                    result = handle_upload(workspace, payload)
+                except UploadError as exc:
+                    self._send_json(exc.status, _upload_error_body(exc))
+                    return
+                except Exception as exc:  # never leak a trace to the client
+                    err = UploadError(500, "E_ERROR", str(exc) or exc.__class__.__name__)
+                    self._send_json(500, _upload_error_body(err))
+                    return
+                self._send_json(200, result)
+                return
             if parsed.path != "/rpc":
                 self._send_json(
                     404,
