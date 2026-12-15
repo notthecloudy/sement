@@ -193,6 +193,7 @@ def _affected_breakdown(engine, result) -> dict[str, Any]:
         "mask_blob": region.mask_blob if region is not None else None,
         "bbox": list(region.bbox) if region is not None else None,
         "affected_blob": getattr(result, "affected_blob", None),
+        "mask_pixels": metrics.get("mask_pixels"),
         "affected_pixels": metrics.get("affected_pixels"),
         "grown_px": params.get("feather_px"),
         "outside_diff": metrics.get("outside_diff"),

@@ -1436,6 +1436,8 @@ class Engine:
         metrics["outside_diff"] = check
         metrics["affected_pixels"] = int(affected.sum())
         metrics["affected_fraction"] = float(affected.mean()) if affected.size else 0.0
+        # R4: carry the plan's requested-mask count verbatim (no recount).
+        metrics["mask_pixels"] = int(plan.mask_pixels)
 
         preview_blob = self.store.put_bytes(encode_png(composited))
         candidate_blob = self.store.put_bytes(encode_png(candidate))
