@@ -4,6 +4,8 @@ Supersedes the Phase-1 M1–M6 draft in [../implementation-roadmap.md](../implem
 
 ## M0 — Harden the engine
 
+**Status: COMPLETE (verified 2026-12-15).** Commits 4d00a65, 54574a8, 3f2a943. Suite: 150 passed, 3 env-gated skipped. See docs/production/milestones/M0-report.md. Exit criteria met: migration + preservation + crash-injection suites green; v1 fixtures load/edit in tests; verify clean on fixtures.
+
 **Scope.** Schema v2 + migration loader; proposals-vs-accepted split (R1/R2 foundation + `accept_proposal`); project lock, per-result pending records, blob GC, `verify` verb; ProviderSessionManager (single-flight cache, LRU eviction, unload/reset, exception eviction — ADR-0009); confidence semantics fix (remove `CONFIDENCE_GATE` refusal, label `label == detection`); off-canvas refusal `E_OFF_CANVAS`; degraded-commit block (`confirm_degraded`); Docs-B storage (SQLite `project.db` + CAS + `manifest.json` snapshot, DELETE journal / FULL sync, DB hash-chain).
 
 **Files/components.** `schema.py`, `store.py`, `engine.py` (staged split begins), `registry.py`, providers' session hooks, `cli.py` (+`verify`, `gc`), crash-injection tests.
