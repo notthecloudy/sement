@@ -7,15 +7,15 @@ Synthesis of the five pre-existing research docs (segmentation, character unders
 | Layer | Choice | Licence | Status |
 |---|---|---|---|
 | Project code | Apache-2.0, Python 3.12 via uv | Apache-2.0 | landed: numpy, Pillow, opencv-headless, pydantic |
-| Segmentation (planned) | Grounding DINO tiny (transformers) → SAM 2.1 hiera-small fp16, box-prompted | Apache-2.0 / Apache-2.0 | **pending-E1**; registry placeholder `grounding-sam` = `missing_weights` |
+| Segmentation | Grounding DINO tiny (transformers) → SAM 2.1 hiera-small fp16, box-prompted | Apache-2.0 / Apache-2.0 | landed (`grounding-sam`, env-resolved); E1 measured — GT IoU study still owed |
 | Segmentation baseline | Manual mask import (PNG + labels JSON) | n/a | landed, always available |
 | Colour | Engine-internal Lab delta-shift (`core-color`) | Apache-2.0 (own code) | landed |
 | Warp | Engine-internal axial `cv2.remap` (`core-warp`), classical hole fill | Apache-2.0 | landed |
-| Learned erase (planned) | LaMa via OpenCV ONNX distribution | Apache-2.0 | pending-E2-era; not in registry yet |
-| Diffusion fill (planned) | SD 1.5 inpainting, 512² crops, fp16, user-downloaded | OpenRAIL-M weights | **pending-E2**; registry placeholder `sd2-inpaint` = `missing_weights` |
+| Learned erase | LaMa via OpenCV ONNX distribution | Apache-2.0 | landed (`lama-onnx`, env-resolved) |
+| Diffusion fill | SD 1.5 inpainting, 512² crops, fp16, user-downloaded | OpenRAIL-M weights | landed (`sd-inpaint`, E2 PASS; legacy `sd2-inpaint` stub removed `be2f992`) |
 | Classical fill | OpenCV Telea (`classical-telea`) | Apache-2.0 | landed, always `degraded=True` |
 | GUI (planned) | Gradio thin client now, Tauri later | Apache-2.0 / MIT-or-Apache | not landed |
-| MCP (planned) | Python MCP SDK server over engine API | MIT (SDK) | implementing; see mcp-design |
+| MCP | Python MCP SDK server over engine API | MIT (SDK) | landed (`sement-mcp`, 15 tools, stdio, `mcp==2.3.0`); see mcp-design |
 
 Core architecture decisions: flat regions + `PART_OF`/`OCCLUDES` relations (no tree, no fixed anatomy); visible masks only (no amodal); per-field confidence (no composite score); least-destructive op ladder; engine compositing guarantees preservation (providers can't).
 

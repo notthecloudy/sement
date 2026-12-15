@@ -1,21 +1,31 @@
 # MCP design
 
-Status: **implementing (planned)**. No MCP server code exists in `src/sement/` today (no `mcp` import in deps: pyproject has numpy/Pillow/opencv/pydantic only). This doc is the contract the implementing lane builds to; CLI remains reference consumer until it lands.
+Status: **Implemented** (`sement-mcp`, stdio transport, `mcp==2.3.0` pinned in core deps; smoke-tested). Server module `src/sement/mcp_server.py`; thin adapter over Engine — no edit logic in the server. CLI remains a co-equal consumer.
 
-## Tool list (planned, 1:1 over Engine API)
+## Tool list (15 tools, landed)
 
 | Tool | Engine call | Notes |
 |---|---|---|
 | `capabilities` | `registry.capabilities_dict()` | pure, no loads/downloads |
-| `inspect` | load manifest | read-only |
-| `import_masks` | `Engine.import_masks` | path args restricted to workspace (below) |
-| `analyse` | (pending-E1) GDINO→SAM provider | until landed: returns honest unavailable/`missing_weights`, never fake regions |
-| `previews` (list/get pending) | `list_pending/load_pending` | preview inspection without commit |
-| `commit` | `Engine.commit(load_pending(id))` | head/stale re-checked |
+| `inspect_project` | load manifest | read-only |
+| `history` | `Engine.history` | committed op records |
+| `import_image` | `Engine.create` equivalent | image path confined to workspace |
+| `import_manual_masks` | `Engine.import_masks` | path args restricted to workspace (below) |
+| `analyse` | `Engine.analyse` (grounding-sam) | see extension behaviour below |
+| `preview_recolour` / `preview_warp` / `preview_fill` | `Engine.preview` + save pending | preview PNG written in workspace; returns result_id + metrics |
+| `commit_preview` / `discard_preview` | `Engine.commit(load_pending(id))` / reject | head/stale re-checked |
 | `undo` / `redo` | `Engine.undo/redo` | head pointer only |
-| `export` | current image PNG bytes | return artefact, not arbitrary path write |
+| `export_image` | current head image | writes inside workspace, returns path + sha256 |
+| `current_info` | manifest/blob snapshot | head_op, blob shas, image size |
 
-Edit ops (`recolour/warp/fill`) map to preview tools returning `Result` dicts (metrics, degraded, affected fraction) so MCP clients preview before commit — same lifecycle as CLI, no bypass.
+Edit ops map to preview tools returning `Result` dicts (metrics, degraded) so MCP clients preview before commit — same lifecycle as CLI, no bypass. Known asymmetry: `preview_fill` currently exercises the classical (`classical-telea`) path with `degraded` forced true in its reporting; it exposes no provider/prompt/seed arguments — SD/LaMa fill selection lives at engine-request level (`params.prompt`/`seed`), not in MCP tool args.
+
+## `analyse` extension behaviour (landed)
+
+- **No labels:** reports existing/manual regions only, `ml_analysis_performed=false`, warnings list every non-`available` provider.
+- **Labels + available provider (default `grounding-sam`):** runs real GDINO→SAM2.1 analysis via `Engine.analyse`, returns created regions + warnings (`ml_analysis_performed=true`, `analysis_source=<provider>`).
+- **Labels + unavailable/missing provider:** honest degraded report — existing regions, `ml_analysis_performed=false`, explicit warning naming provider status/reason. Never fake regions.
+- Engine attaches all analysed regions to the first character (single-figure assumption, warned) — see [analysis-pipeline](analysis-pipeline.md).
 
 ## Workspace restriction
 

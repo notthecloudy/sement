@@ -6,6 +6,7 @@
 Engine(project_dir)                      # loads manifest
 Engine.create(project_dir, image_path, kind="photo", rights_note="")  # classmethod; aliases init_project/create_project
 engine.import_masks(masks_json) -> list[Region]
+engine.analyse(labels, provider_id="grounding-sam", threshold=0.25) -> {regions, analysis, provider, warnings}
 engine.build_plan(request, head_state=None, **kw) -> Plan
 engine.plan_recolour(target_hex, region_id=None, label=None, character_id=None, strength=1.0, feather_px=2.0, **kw) -> Plan
 engine.execute_plan(plan) -> Result
@@ -29,6 +30,7 @@ Registry API: `capabilities()`, `capabilities_dict()`, `get_provider_info(id)`, 
 |---|---|---|
 | `init` | `project_dir image [--kind photo\|anime\|render\|pixel_art] [--rights-note]` | project_id, source, head_op |
 | `import-masks` | `project_dir masks_json` | created regions [{id,label,custom,character_id,bbox,mask_blob}] |
+| `analyse` | `project_dir --labels "hair,face,upper clothing" [--provider grounding-sam] [--threshold 0.25]` | regions_created [{id,label,confidence,bbox}], provider, warnings |
 | `inspect` | `project_dir` | full manifest JSON |
 | `capabilities` | — | provider list (see model-orchestration) |
 | `recolour` | `project_dir [--region\|--label\|--character] [--confirm-low-confidence] [--provider] --target HEX [--strength] [--feather] [--commit] [--preview [path]]` | result_id, plan_hash, metrics, preview path, committed/pending, head_op |
@@ -40,4 +42,4 @@ Registry API: `capabilities()`, `capabilities_dict()`, `get_provider_info(id)`, 
 | `export` | `project_dir out` | PNG path, head_op |
 | `history` | `project_dir` | head_op + ops[] |
 
-Points parse as `x,y` floats. `--preview` bare → `<project>/preview.png`; non-commit ops always write that default. **No `analyse` or `previews` CLI verb exists** (those names are planned MCP tools, see mcp-design).
+Points parse as `x,y` floats. `--preview` bare → `<project>/preview.png`; non-commit ops always write that default. `analyse` exists as CLI verb (above) and MCP tool; there is no `previews` CLI verb — pending results are addressed by `--result ID` on `commit`/`discard`, and MCP `preview_*` tools return the pending `result_id` directly.

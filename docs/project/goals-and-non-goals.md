@@ -8,11 +8,11 @@
 - Hard preservation gate: composite outside `affected` byte-identical, asserted inside `execute_plan` before any blob is stored.
 - Undo/redo via `head_op` pointer; commit-after-undo truncates redo tail.
 - Honest registry: `sement capabilities` lists available vs `missing_weights` providers with licence + VRAM estimate.
-- CLI (13 verbs, JSON stdout, JSON errors on stderr, exit 1) as reference consumer; MCP planned on same engine API.
+- CLI (14 verbs incl. `analyse`, JSON stdout, JSON errors on stderr, exit 1) as reference consumer; MCP server landed on same engine API (15 tools, stdio).
 
 ## Non-goals (PoC)
 
-- No ML segmentation/inpainting providers landed yet (registry entries `grounding-sam`, `sd2-inpaint` are `missing_weights` placeholders, version `0`).
+- ML providers landed (updated): `grounding-sam`, `lama-onnx`, `sd-inpaint` are real providers behind env-resolved weights (never bundled/downloaded by runtime). Legacy `sd2-inpaint` stub was removed (`be2f992`) — not a provider. Quality bounds: see failure-analysis F1–F13.
 - No GUI canvas editor. Planned: Gradio thin client first, Tauri later (see framework-comparison).
 - No warp re-layering/occlusion resolution: warp does not reorder overlapping regions.
 - No blob GC, no branching history DAG, no multi-op chained plans, no plugin loading.

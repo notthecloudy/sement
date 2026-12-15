@@ -27,10 +27,26 @@ uv run python -m sement warp ./proj --label arm \
 # metrics.holes > 0 ⇒ degraded: true, uncertainty blob stored (honest invention)
 ```
 
-## Fill / undo / redo / history / discard
+## Analyse (auto masks, grounding-sam)
+
+Requires local weight snapshots + generative extra (env vars below); without
+them the provider reports `missing_weights` and no regions are faked.
 
 ```fish
-uv run python -m sement fill ./proj --region region-1            # degraded: true (Telea)
+export SEMENT_GDINO_MODEL=/path/to/grounding-dino-tiny-snapshot
+export SEMENT_SAM2_MODEL=/path/to/sam2.1-hiera-small-snapshot
+uv run python -m sement analyse ./proj --labels 'hair,face,"upper clothing"'
+# → {regions_created: [{id,label,confidence,bbox}], provider: grounding-sam, warnings}
+# single-figure assumption: all regions attach to the first character (warned)
+# labels are sent to GDINO with a trailing period (required; see analysis-pipeline)
+uv run python -m sement capabilities   # re-run after setting env vars: statuses recomputed per call
+```
+
+## Fill tiers / undo / redo / history / discard
+
+```fish
+uv run python -m sement fill ./proj --region region-1                        # degraded: true (Telea default)
+uv run python -m sement fill ./proj --region region-1 --provider lama-onnx   # learned erase, degraded: false
 uv run python -m sement discard ./proj --result <result_id>      # drops pending + unreferenced blobs
 uv run python -m sement undo ./proj                              # head_op -= 1
 uv run python -m sement redo ./proj                              # head_op += 1
@@ -38,5 +54,23 @@ uv run python -m sement history ./proj                           # ops[] with me
 uv run python -m sement inspect ./proj                           # full manifest
 uv run python -m sement capabilities                             # availability snapshot
 ```
+
+**SD fill (`--provider sd-inpaint`) prompt/seed:** `prompt` (required,
+non-empty) and `seed` (default 42) are engine/provider params, **not CLI
+flags** — the CLI `fill` verb accepts `--provider` but has no `--prompt` /
+`--seed` options, and MCP `preview_fill` takes no provider/prompt/seed args
+(classical path). Drive SD fill via the Python engine API:
+
+```python
+engine.preview({
+    "op": "fill", "region_id": "region-1", "provider_id": "sd-inpaint",
+    "params": {"prompt": "short black hair", "seed": 42, "feather_px": 2.0},
+})
+```
+
+SD fill requires CUDA + `SEMENT_SD_INPAINT_MODEL`, refuses `pixel_art`
+sources, and runs with the diffusers safety checker disabled (documented
+deviation, failure-analysis F7). LaMa via CLI needs no prompt:
+`SEMENT_LAMA_MODEL` (or `./models/lama.onnx`) + `--provider lama-onnx`.
 
 Selectors: exactly one target — `--region ID` wins, else `--character`+`--label` must match exactly one region (`E_NO_TARGET`/`E_AMBIGUOUS`). Add `--confirm-low-confidence` to override the 0.45 gate. `--commit` on an op verb skips pending and commits immediately; `--preview [path]` controls preview PNG location (default `<project>/preview.png`).

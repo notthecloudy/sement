@@ -39,6 +39,21 @@ with perfect masks → re-scope structural demo to within-silhouette stretch or 
 - Open-ended natural-language → edit-plan interpretation offline: deferred; PoC uses typed operations (MCP/CLI structured args).
 - Amodal completion / quantified occlusion fraction: deferred; visible-mask + depth-rank only.
 
+## Outcomes (2026-12-15, measured — see evaluation/results.md)
+
+- **E1 — run, kill criterion NOT evaluable.** 6 images / 30 prompts, no GT masks: photos correct on hair/face/clothing/person both; flat synthetics clothing→hair-box 0/2 and arm→whole-figure 0/2 (eyeball proxy 4/8 wrong-region); pixel-art and Blender-render small parts collapse to whole-head/whole-character masks. GDINO peaks 1055 MB (~0.33 s/prompt), SAM2.1-small 293 MB (~0.09–0.15 s/prompt). Critical fix: trailing-period prompts (`"person."` 0.925 vs `"person"` 0.044); provider appends `.`. SAM predicted_iou 0.88–1.00 everywhere — box-fit, not correctness.
+- **E2 — PASS.** SD1.5-inpaint fp16 + sequential offload: 19.07 s inference (<60 s kill line), 1259.6 MB inference peak; output coherent with artifacts (hallucinated headband, ragged hairline, garbled text). `load_s 242.6` includes download — not a load time. In-product SD smoke: load 2320 ms, inference 18374 ms, peak 2156 MB over load+inference; safety checker disabled after NSFW false positive (deliberate deviation).
+- **E3 — partial.** Synthetic warp cases pass with hole flagging (benchmark harness); perfect-mask real-image spike NOT run.
+
+## Remaining gaps (post-PoC)
+
+- **GT anime IoU study (M-gate):** reference masks + median major-region IoU per style; the only way to evaluate the E1 kill criterion honestly. Include **oracle-box control** (correct box → SAM) to split detector vs segmenter blame for F2-style collapses.
+- **Prompt/phrase sweep:** label variants ("upper clothing" vs "shirt" vs "top"…), trailing-period confirmation per detector version, threshold sweep vs 0.25 default.
+- **Confidence calibration:** detection/label/mask tiers vs measured correctness; replace single 0.45 gate.
+- **Cold-load timing isolated:** warm-cache reload per provider (E2 number is download-conflated); CPU (i7-6700) latency table for GDINO/SAM CPU fallback.
+- **Anime real-image evidence:** all anime-like evidence so far is synthetic/flat; no real anime image has been segmented in measured runs.
+- **Multi-character analysis, SD filtering decision, session caching** — see failure-analysis F7/F9/F12 and technical-debt.
+
 ## Deliberately not built in PoC
 
 GUI canvas editor (CLI + preview PNGs first; Gradio thin client only after engine proves out),

@@ -1,6 +1,8 @@
-# Benchmark design (pending-E1/E2 — no runs yet)
+# Benchmark design + harness status
 
-Design only. Results/failure-analysis docs deliberately not created until runs exist.
+**Harness implemented** (`experiments/benchmark.py`); synthetic demo run:
+12/12 passed, outside-diff zero, repeat hashes matched — see [results.md](results.md).
+Real-sample benchmark run (16–24 licence-clean images with reference masks) still pending; synthetic fixtures test mechanics/pixel preservation only, not semantic quality.
 
 ## Principles
 
@@ -22,7 +24,7 @@ Each sample: source image + reference masks (at least for E1 IoU) + planned ops.
 
 ## Metrics collected per run
 
-Outside-diff (hard gate), inside coverage, colour |ΔL| + target distance, warp displacement error + hole count, wall time, peak VRAM/RAM. Definitions/threshold status: [metrics.md](metrics.md). E-gates: E1 IoU/latency/VRAM (pending-E1), E2 fill time/coherence (pending-E2), E3 warp seams (E3).
+Outside-diff (hard gate), inside coverage, colour |ΔL| + target distance, warp displacement error + hole count, wall time, peak VRAM/RAM. Definitions/threshold status: [metrics.md](metrics.md). E-gates: E1 run (kill criterion not evaluable — no GT masks), E2 PASS, E3 synthetic-only (real-image spike pending); numbers in [results.md](results.md).
 
 ## Procedure sketch
 
@@ -30,3 +32,10 @@ Outside-diff (hard gate), inside coverage, colour |ΔL| + target distance, warp 
 2. Run demo ops a/b/c per sample via CLI; capture JSON outputs + preview PNGs + metrics.
 3. Assert hard gates programmatically; eyeball previews per style; log failures verbatim (no cherry-picking).
 4. Record cost (time/VRAM/RAM) per op; sequential-load rule enforced for ML runs.
+
+## Reproduce (synthetic demo)
+
+```fish
+uv run python experiments/benchmark.py --synthetic-demo --repeat-check --out <results.json>
+# demo output was /tmp/opencode/benchmark-demo/results.json (not committed): 12/12, wall 0.006–0.095s
+```
