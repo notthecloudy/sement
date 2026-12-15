@@ -42,7 +42,7 @@ DEFAULT_PROVIDER = {"color": "core-color", "warp": "core-warp", "fill": "classic
 PROVIDER_KINDS = {
     "color": {"core-color", "color"},
     "warp": {"core-warp", "warp"},
-    "fill": {"classical-telea", "lama-onnx", "inpaint"},
+    "fill": {"classical-telea", "lama-onnx", "sd-inpaint", "inpaint"},
 }
 DEFAULT_FEATHER = {"color": 2.0, "warp": 3.0, "fill": 2.0}
 CONFIDENCE_GATE = 0.45
@@ -412,7 +412,8 @@ class Engine:
             params["_raw"] = str(raw_params)
         # top-level convenience keys fold into params
         for key in ("target_hex", "target", "strength", "feather_px", "anchor", "tip",
-                    "target_tip", "hole_fill", "radius"):
+                    "target_tip", "hole_fill", "radius",
+                    "prompt", "negative_prompt", "steps", "guidance"):
             v = _req_get(request, key)
             if v is not None and key not in params:
                 params[key] = v
@@ -424,6 +425,19 @@ class Engine:
             or DEFAULT_PROVIDER[op_type]
         )
         provider_id = PROVIDER_ALIASES.get(provider_id, provider_id)
+        # Plan-time pixel_art refusal for the generative provider (the provider
+        # also refuses pixel_art itself; this layer fires first when kind is known).
+        if provider_id == "sd-inpaint" and (
+            self.manifest.source.kind == "pixel_art"
+            or params.get("kind") == "pixel_art"
+            or params.get("image_kind") == "pixel_art"
+            or params.get("source_kind") == "pixel_art"
+            or params.get("pixel_art")
+        ):
+            raise ValueError(
+                "sd-inpaint refuses pixel_art sources: generative inpainting would "
+                "destroy pixel_art fidelity; use a classical fill instead"
+            )
         info = get_provider_info(provider_id)
         if info is None or info.status != "available" or info.kind not in PROVIDER_KINDS[op_type]:
             reason = info.reason if info else "unknown provider"
@@ -524,6 +538,17 @@ class Engine:
                     raise ProviderMissingError(f"provider 'lama-onnx' unavailable: {reason}")
                 fill_params = dict(params)
                 fill_params.setdefault("kind", self.manifest.source.kind)
+                candidate, _, metrics = provider.inpaint(image, mask, fill_params)
+            elif plan.provider_id == "sd-inpaint":
+                provider = get_provider("sd-inpaint")
+                if provider is None:
+                    info = get_provider_info("sd-inpaint")
+                    reason = info.reason if info else "unknown provider"
+                    raise ProviderMissingError(f"provider 'sd-inpaint' unavailable: {reason}")
+                fill_params = dict(params)
+                fill_params.setdefault("kind", self.manifest.source.kind)
+                if plan.seed is not None:
+                    fill_params.setdefault("seed", plan.seed)
                 candidate, _, metrics = provider.inpaint(image, mask, fill_params)
             else:
                 candidate, _, metrics = inpaint_classical(image, mask, params)

@@ -4,8 +4,12 @@ from .providers.base import ProviderInfo
 from .providers.classical import ClassicalTeleaProvider
 from .providers.lama import LamaOnnxProvider, lama_provider_info
 from .providers.manual import ManualProvider
+from .providers.sd_inpaint import SdInpaintProvider, sd_provider_info
 
-PROVIDER_ALIASES = {"lama": "lama-onnx", "classical": "classical-telea"}
+PROVIDER_ALIASES = {
+    "lama": "lama-onnx", "classical": "classical-telea",
+    "sd": "sd-inpaint", "generative": "sd-inpaint", "sd15-inpaint": "sd-inpaint",
+}
 
 
 def canonical_provider_id(provider_id: str) -> str:
@@ -33,9 +37,10 @@ PROVIDERS: list[ProviderInfo] = [
         vram_estimate_mb=0, status="missing_weights",
         reason="weights not installed; ML inpainters are out of scope for the deterministic core",
     ),
-    # Computed at import; capabilities()/get_provider_info() recompute it fresh
-    # (env SEMENT_LAMA_MODEL / models/lama.onnx may change after import).
+    # Computed at import; capabilities()/get_provider_info() recompute them fresh
+    # (env SEMENT_LAMA_MODEL / SEMENT_SD_INPAINT_MODEL may change after import).
     lama_provider_info(),
+    sd_provider_info(),
 ]
 
 
@@ -43,6 +48,8 @@ def get_provider_info(provider_id: str) -> ProviderInfo | None:
     provider_id = canonical_provider_id(provider_id)
     if provider_id == "lama-onnx":
         return lama_provider_info()
+    if provider_id == "sd-inpaint":
+        return sd_provider_info()
     for p in PROVIDERS:
         if p.id == provider_id:
             return p
@@ -56,7 +63,8 @@ def is_available(provider_id: str) -> bool:
 
 def capabilities() -> list[ProviderInfo]:
     """Availability snapshot. Pure/local: downloads nothing, loads no models."""
-    return [lama_provider_info() if p.id == "lama-onnx" else p for p in PROVIDERS]
+    fresh = {"lama-onnx": lama_provider_info, "sd-inpaint": sd_provider_info}
+    return [fresh[p.id]() if p.id in fresh else p for p in PROVIDERS]
 
 
 def capabilities_dict() -> list[dict]:
@@ -75,6 +83,8 @@ def get_provider(provider_id: str):
         return ClassicalTeleaProvider()
     if provider_id == "lama-onnx":
         return LamaOnnxProvider()
+    if provider_id == "sd-inpaint":
+        return SdInpaintProvider()
     return None  # core-color/core-warp are engine-internal deterministic ops
 
 
