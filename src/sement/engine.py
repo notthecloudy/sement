@@ -17,7 +17,7 @@ from .ops.color import recolour
 from .ops.inpaint_classical import inpaint_classical
 from .ops.warp import destination_footprint, warp_stretch
 from .providers.manual import ManualProvider
-from .registry import get_provider_info, is_available
+from .registry import PROVIDER_ALIASES, get_provider, get_provider_info, is_available
 from .schema import (
     AmbiguousError,
     Appearance,
@@ -42,7 +42,7 @@ DEFAULT_PROVIDER = {"color": "core-color", "warp": "core-warp", "fill": "classic
 PROVIDER_KINDS = {
     "color": {"core-color", "color"},
     "warp": {"core-warp", "warp"},
-    "fill": {"classical-telea", "inpaint"},
+    "fill": {"classical-telea", "lama-onnx", "inpaint"},
 }
 DEFAULT_FEATHER = {"color": 2.0, "warp": 3.0, "fill": 2.0}
 CONFIDENCE_GATE = 0.45
@@ -423,6 +423,7 @@ class Engine:
             _req_get(request, "provider_id", "provider", default=None)
             or DEFAULT_PROVIDER[op_type]
         )
+        provider_id = PROVIDER_ALIASES.get(provider_id, provider_id)
         info = get_provider_info(provider_id)
         if info is None or info.status != "available" or info.kind not in PROVIDER_KINDS[op_type]:
             reason = info.reason if info else "unknown provider"
@@ -515,7 +516,17 @@ class Engine:
             footprint = destination_footprint(mask, warp_params)
             affected_raw = footprint | mask
         elif plan.op_type == "fill":
-            candidate, _, metrics = inpaint_classical(image, mask, params)
+            if plan.provider_id == "lama-onnx":
+                provider = get_provider("lama-onnx")
+                if provider is None:
+                    info = get_provider_info("lama-onnx")
+                    reason = info.reason if info else "unknown provider"
+                    raise ProviderMissingError(f"provider 'lama-onnx' unavailable: {reason}")
+                fill_params = dict(params)
+                fill_params.setdefault("kind", self.manifest.source.kind)
+                candidate, _, metrics = provider.inpaint(image, mask, fill_params)
+            else:
+                candidate, _, metrics = inpaint_classical(image, mask, params)
             affected_raw = mask
         else:  # pragma: no cover - guarded in build_plan
             raise ProviderFailedError(f"unknown op {plan.op_type!r}")
