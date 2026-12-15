@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sement"
+version = "0.1.0"
+description = "Deterministic core engine for sement"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy",
+    "Pillow",
+    "opencv-python-headless",
+    "pydantic>=2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[project.scripts]
+sement = "sement.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sement"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
