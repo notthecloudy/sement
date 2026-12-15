@@ -38,7 +38,8 @@ def _selector_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--region", dest="region", default=None, help="region id")
     p.add_argument("--label", dest="label", default=None, help="region label")
     p.add_argument("--character", dest="character_id", default=None, help="character id")
-    p.add_argument("--confirm-low-confidence", action="store_true")
+    p.add_argument("--confirm-low-confidence", action="store_true",
+                   help="deprecated no-op: confidence no longer gates planning")
     p.add_argument("--provider", dest="provider_id", default=None)
 
 
@@ -56,7 +57,7 @@ def _run_op(args, project_dir: Path, request: dict) -> dict:
     preview_path = _preview_path(args, project_dir)
     committed = False
     if args.commit:
-        engine.commit(result)
+        engine.commit(result, confirm_degraded=bool(getattr(args, "confirm_degraded", False)))
         committed = True
     else:
         engine.save_pending(result)
@@ -117,6 +118,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--strength", type=float, default=1.0)
     p.add_argument("--feather", type=float, default=2.0, dest="feather")
     p.add_argument("--commit", action="store_true")
+    p.add_argument("--confirm-degraded", action="store_true",
+                   help="allow committing a degraded preview")
     p.add_argument("--preview", nargs="?", const="__default__", default=None)
 
     p = sub.add_parser("warp")
@@ -127,6 +130,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--target-tip", required=True)
     p.add_argument("--feather", type=float, default=3.0, dest="feather")
     p.add_argument("--commit", action="store_true")
+    p.add_argument("--confirm-degraded", action="store_true",
+                   help="allow committing a degraded preview")
     p.add_argument("--preview", nargs="?", const="__default__", default=None)
 
     p = sub.add_parser("fill")
@@ -141,11 +146,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--steps", type=int, default=None)
     p.add_argument("--guidance", type=float, default=None)
     p.add_argument("--commit", action="store_true")
+    p.add_argument("--confirm-degraded", action="store_true",
+                   help="allow committing a degraded preview")
     p.add_argument("--preview", nargs="?", const="__default__", default=None)
 
     p = sub.add_parser("commit")
     p.add_argument("project_dir")
     p.add_argument("--result", required=True)
+    p.add_argument("--confirm-degraded", action="store_true",
+                   help="allow committing a degraded preview")
+
+    p = sub.add_parser("verify")
+    p.add_argument("project_dir")
+
+    p = sub.add_parser("gc")
+    p.add_argument("project_dir")
+    p.add_argument("--apply", action="store_true",
+                   help="delete candidate blobs (default: dry-run list only)")
 
     p = sub.add_parser("discard")
     p.add_argument("project_dir")
@@ -223,11 +240,11 @@ def _dispatch(args) -> int:
         result = engine.analyse(labels, provider_id=args.provider_id,
                                 threshold=args.threshold)
         _print({
-            "regions_created": [{
-                "id": r.id, "label": r.label,
+            "proposals": [{
+                "id": r.id, "prompt": r.prompt, "label": r.label,
                 "confidence": r.confidence.model_dump(mode="json"),
-                "bbox": r.bbox,
-            } for r in result["regions"]],
+                "bbox": r.bbox, "source_head_op": r.source_head_op,
+            } for r in result["proposals"]],
             "provider": result["provider"],
             "warnings": result["warnings"],
         })
@@ -237,7 +254,6 @@ def _dispatch(args) -> int:
         request = {
             "op": "color", "region_id": args.region, "label": args.label,
             "character_id": args.character_id,
-            "confirm_low_confidence": args.confirm_low_confidence,
             "provider_id": args.provider_id,
             "params": {
                 "target_hex": args.target, "strength": args.strength,
@@ -251,7 +267,6 @@ def _dispatch(args) -> int:
         request = {
             "op": "warp", "region_id": args.region, "label": args.label,
             "character_id": args.character_id,
-            "confirm_low_confidence": args.confirm_low_confidence,
             "provider_id": args.provider_id,
             "params": {
                 "anchor": _parse_point(args.anchor),
@@ -273,7 +288,6 @@ def _dispatch(args) -> int:
         request = {
             "op": "fill", "region_id": args.region, "label": args.label,
             "character_id": args.character_id,
-            "confirm_low_confidence": args.confirm_low_confidence,
             "provider_id": args.provider_id,
             "params": fill_params,
         }
@@ -283,7 +297,7 @@ def _dispatch(args) -> int:
     if cmd == "commit":
         engine = Engine(project_dir)
         result = engine.load_pending(args.result)
-        op = engine.commit(result)
+        op = engine.commit(result, confirm_degraded=bool(args.confirm_degraded))
         _print({
             "committed": True, "result_id": result.result_id,
             "op_index": op.index, "type": op.type,
@@ -323,6 +337,18 @@ def _dispatch(args) -> int:
     if cmd == "history":
         engine = Engine(project_dir)
         _print({"head_op": engine.manifest.head_op, "ops": engine.history()})
+        return 0
+
+    if cmd == "verify":
+        engine = Engine(project_dir)
+        report = engine.verify()
+        _print(report)
+        return 0 if report["ok"] else 1
+
+    if cmd == "gc":
+        engine = Engine(project_dir)
+        report = engine.gc(dry_run=not args.apply)
+        _print(report)
         return 0
 
     raise ValueError(f"unknown command {cmd!r}")

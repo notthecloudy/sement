@@ -163,6 +163,23 @@ def acquire_project_lock(project_dir: str | Path) -> ProjectLock:
 # ---------------------------------------------------------------------------
 
 
+def _contained_blob_path(root: Path, blob_hash: str) -> Path:
+    """CAS path for ``blob_hash``, guaranteed inside ``root``.
+
+    Invalid hashes (e.g. crafted ``../`` traversal) and symlinked prefix
+    dirs escaping the CAS root raise ProjectCorruptError before any
+    filesystem access outside the project.
+    """
+    if not isinstance(blob_hash, str) or not _is_hash64(blob_hash):
+        raise ProjectCorruptError(f"invalid blob hash {blob_hash!r}: not a SHA-256 hex digest")
+    candidate = root / blob_hash[:2] / blob_hash[2:]
+    root_resolved = root.resolve()
+    resolved = candidate.resolve()
+    if resolved != root_resolved and root_resolved not in resolved.parents:
+        raise ProjectCorruptError(f"blob {blob_hash} escapes CAS root via symlink")
+    return candidate
+
+
 class CASStore:
     """SHA-256 content-addressable store under <project>/blobs/<hh>/<rest>."""
 
@@ -171,7 +188,7 @@ class CASStore:
         self.root = self.project_dir / "blobs"
 
     def path_for(self, blob_hash: str) -> Path:
-        return self.root / blob_hash[:2] / blob_hash[2:]
+        return _contained_blob_path(self.root, blob_hash)
 
     # short alias
     def blob_path(self, blob_hash: str) -> Path:
@@ -196,13 +213,18 @@ class CASStore:
         return self.path_for(blob_hash).read_bytes()
 
     def exists(self, blob_hash: str) -> bool:
-        return bool(blob_hash) and self.path_for(blob_hash).exists()
+        if not blob_hash:
+            return False
+        try:
+            return self.path_for(blob_hash).exists()
+        except ProjectCorruptError:
+            return False
 
     def delete(self, blob_hash: str) -> bool:
         try:
             self.path_for(blob_hash).unlink()
             return True
-        except FileNotFoundError:
+        except (FileNotFoundError, ProjectCorruptError):
             return False
 
     def remove(self, blob_hash: str) -> bool:
@@ -764,11 +786,14 @@ def _sweep_tmp(project_dir: Path) -> None:
     if project_dir.exists():
         candidates.extend(project_dir.glob(".tmp-*"))
         blobs = project_dir / "blobs"
-        if blobs.exists():
-            candidates.extend(blobs.glob("*/.tmp-*"))
+        if blobs.exists() and not blobs.is_symlink():
+            # Skip symlinked prefix dirs: never unlink through a symlink.
+            for hh in blobs.iterdir():
+                if hh.is_dir() and not hh.is_symlink():
+                    candidates.extend(hh.glob(".tmp-*"))
     for p in candidates:
         try:
-            if p.is_file():
+            if p.is_file() and not p.is_symlink():
                 p.unlink()
         except OSError:
             pass
@@ -1020,7 +1045,13 @@ def verify_manifest(
     for h in _pending_blobs(pending_records):
         refs.setdefault(h, []).append("pending result")
     for h, ctxs in refs.items():
-        p = store.path_for(h)
+        try:
+            p = store.path_for(h)
+        except ProjectCorruptError as exc:
+            errors.append(str(exc))
+            for ctx in ctxs:
+                dangling.append(f"{ctx} references invalid blob {h!r}")
+            continue
         if not p.exists():
             if h not in missing:
                 missing.append(h)
@@ -1142,9 +1173,12 @@ def _enumerate_blob_files(project_dir: Path) -> tuple[list[tuple[str, Path, int]
     root = Path(project_dir) / "blobs"
     if root.is_dir():
         for hh in sorted(root.iterdir()):
-            if not hh.is_dir() or len(hh.name) != 2:
+            # Never enumerate through a symlinked prefix dir (containment).
+            if hh.is_symlink() or not hh.is_dir() or len(hh.name) != 2:
                 continue
             for f in sorted(hh.iterdir()):
+                if f.is_symlink():
+                    continue
                 if f.name.startswith(".tmp-"):
                     tmps.append(f)
                 elif f.is_file() and _is_hash64(hh.name + f.name):

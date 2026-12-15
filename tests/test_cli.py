@@ -75,6 +75,85 @@ def test_cli_end_to_end(tmp_path, capsys):
     assert np.array_equal(cv2.imread(str(exported2)), src)
 
 
+def test_cli_verify_and_gc(tmp_path, capsys):
+    from sement.store import CASStore
+
+    project = _cli_project(tmp_path, capsys)
+    code, out, err = run(capsys, ["verify", str(project)])
+    assert code == 0, err
+    report = json.loads(out)
+    assert report["ok"] is True
+
+    orphan = CASStore(project).put_bytes(b"orphan-cli-gc")
+    code, out, err = run(capsys, ["gc", str(project)])
+    assert code == 0, err
+    dry = json.loads(out)
+    assert dry["dry_run"] is True and orphan in dry["candidates"]
+    assert CASStore(project).exists(orphan)
+
+    code, out, err = run(capsys, ["gc", str(project), "--apply"])
+    assert code == 0, err
+    applied = json.loads(out)
+    assert orphan in applied["deleted"]
+    assert not CASStore(project).exists(orphan)
+
+    # tampered blob: verify exits nonzero with ok=False report
+    from sement.engine import Engine
+
+    mask_hash = Engine(project).manifest.regions[0].mask_blob
+    CASStore(project).path_for(mask_hash).write_bytes(b"tampered")
+    code, out, err = run(capsys, ["verify", str(project)])
+    assert code == 1
+    assert json.loads(out)["ok"] is False
+
+
+def test_cli_degraded_commit_requires_confirm(tmp_path, capsys):
+    project = _cli_project(tmp_path, capsys)
+    code, out, err = run(capsys, [
+        "fill", str(project), "--label", "shirt", "--preview", str(tmp_path / "p.png"),
+    ])
+    assert code == 0, err
+    result_id = json.loads(out)["result_id"]
+    assert json.loads(out)["degraded"] is True
+
+    code, out, err = run(capsys, ["commit", str(project), "--result", result_id])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_DEGRADED_CONFIRM_REQUIRED"
+
+    code, out, err = run(capsys, [
+        "commit", str(project), "--result", result_id, "--confirm-degraded",
+    ])
+    assert code == 0, err
+    assert json.loads(out)["head_op"] == 0
+
+    # inline --commit flow honours the same gate (fresh project: a fill
+    # commit marks its region stale, so reuse would refuse for stale instead)
+    sub = tmp_path / "second"
+    sub.mkdir()
+    img2 = sub / "s.png"
+    write_png(img2, shirt_image())
+    project2 = sub / "proj"
+    assert main(["init", str(project2), str(img2)]) == 0
+    capsys.readouterr()
+    write_png(sub / "shirt.png", rect_mask())
+    (sub / "m.json").write_text(json.dumps(
+        [{"label": "shirt", "mask": str(sub / "shirt.png")}]))
+    assert main(["import-masks", str(project2), str(sub / "m.json")]) == 0
+    capsys.readouterr()
+    code, out, err = run(capsys, [
+        "fill", str(project2), "--label", "shirt", "--commit",
+        "--preview", str(sub / "p2.png"),
+    ])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_DEGRADED_CONFIRM_REQUIRED"
+    code, out, err = run(capsys, [
+        "fill", str(project2), "--label", "shirt", "--commit", "--confirm-degraded",
+        "--preview", str(sub / "p3.png"),
+    ])
+    assert code == 0, err
+    assert json.loads(out)["committed"] is True
+
+
 def test_cli_capabilities_honest(tmp_path, capsys):
     code, out, err = run(capsys, ["capabilities"])
     assert code == 0, err

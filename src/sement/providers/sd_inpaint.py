@@ -33,8 +33,9 @@ class SafetyCheckerBlockedError(ProviderFailedError):
 
 SafetyBlockedError = SafetyCheckerBlockedError
 SOURCE_REPO = "stable-diffusion-v1-5/stable-diffusion-inpainting"
-# E2 spike (RTX 3050 6GB, sequential_cpu_offload): ~1.26 GiB peak VRAM at inference.
-VRAM_ESTIMATE_MB = 1300
+# Measured load+inference peak 2160MB (RTX 3050 6GB, sequential_cpu_offload);
+# the older 1300 figure was inference-only. Budget arithmetic uses the peak.
+VRAM_ESTIMATE_MB = 2160
 
 
 def _resolve(explicit=None):
@@ -365,7 +366,8 @@ class SdInpaintProvider:
 
     pipeline/pipeline_factory/generator_factory injection exists for tests
     (no weights needed), mirroring LamaOnnxProvider's session injection;
-    otherwise a fresh pipeline is loaded per inpaint call and released after.
+    otherwise the pipeline is loaded once and cached on the instance
+    (ADR-0009), released via unload().
     """
 
     def __init__(self, model_dir=None, pipeline=None, pipeline_factory=None,
@@ -389,6 +391,8 @@ class SdInpaintProvider:
         )
         self._sha256_cache: str | None = None
         self._sha256_done = False
+        self._cached_pipe = None
+        self._owns_cached_pipe = False
         if pipeline is not None or pipeline_factory is not None or session is not None \
                 or session_factory is not None:
             self.info = ProviderInfo(
@@ -433,10 +437,29 @@ class SdInpaintProvider:
         except Exception:
             return _StubGenerator("cuda", seed)
 
+    def unload(self) -> None:
+        """Drop the cached pipeline and empty the CUDA cache."""
+        pipe = self._cached_pipe
+        self._cached_pipe = None
+        self._owns_cached_pipe = False
+        del pipe
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+
+    close = unload
+    reset = unload
+
     def _load_pipeline(self):
-        """Return (pipe, created, load_ms_or_None)."""
+        """Return (pipe, created, load_ms_or_None); loaded pipes are cached."""
         if self._pipeline is not None:
             return self._pipeline, False, None
+        if self._cached_pipe is not None:
+            return self._cached_pipe, False, None
         path, source = _resolve(self._model_dir)
         if self._pipeline_factory is not None:
             if path is not None and not _is_diffusers_dir(path) and self._model_dir is None \
@@ -447,6 +470,8 @@ class SdInpaintProvider:
             t0 = time.perf_counter()
             pipe = _call_factory(self._pipeline_factory, arg)
             _configure_pipeline(pipe, self._safety_enabled())
+            self._cached_pipe = pipe
+            self._owns_cached_pipe = True
             return pipe, True, float((time.perf_counter() - t0) * 1000.0)
         if not _is_diffusers_dir(path):
             raise FileNotFoundError(_missing_reason(
@@ -483,6 +508,8 @@ class SdInpaintProvider:
             raise
         except Exception as exc:
             raise RuntimeError(f"sd-inpaint: pipeline load failed: {exc}") from exc
+        self._cached_pipe = pipe
+        self._owns_cached_pipe = True
         return pipe, True, float((time.perf_counter() - t0) * 1000.0)
 
     def inpaint(self, image, mask, params=None, **kwargs):
@@ -618,15 +645,9 @@ class SdInpaintProvider:
             candidate[y0:y1, x0:x1] = back_bgr  # whole crop; engine composites mask area
             return candidate, None, metrics
         finally:
-            if created and pipe is not None:
-                del pipe
-                try:
-                    import torch
-
-                    if torch.cuda.is_available():
-                        torch.cuda.empty_cache()
-                except Exception:
-                    pass
+            # Cached pipeline stays resident on the instance (ADR-0009);
+            # unload()/session-manager eviction releases it.
+            pipe = None
 
     __call__ = inpaint
 

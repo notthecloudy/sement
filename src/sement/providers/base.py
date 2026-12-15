@@ -58,3 +58,17 @@ class InpaintProvider(Protocol):
     info: ProviderInfo
 
     def inpaint(self, image, mask, params=None, **kwargs): ...
+
+
+@runtime_checkable
+class SessionProvider(Protocol):
+    """Optional session lifecycle for cached providers (ProviderSessionManager).
+
+    ``unload()`` releases resident model handles; ``reset`` is an alias used
+    when a call has poisoned the session. Providers are not required to
+    implement this — the manager duck-types unload/close/release hooks.
+    """
+
+    info: ProviderInfo
+
+    def unload(self): ...

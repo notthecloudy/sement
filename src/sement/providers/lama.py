@@ -162,7 +162,8 @@ class LamaOnnxProvider:
     """LaMa inpainting via a local ONNX file. Runtime never downloads.
 
     session/session_factory injection exists for tests (no weights needed);
-    otherwise a fresh CPU InferenceSession is created per inpaint call.
+    otherwise one CPU InferenceSession is created and cached on the instance
+    (ADR-0009), released via unload().
     """
 
     def __init__(self, model_path=None, session=None, session_factory=None):
@@ -171,6 +172,7 @@ class LamaOnnxProvider:
         self._session_factory = session_factory
         self._sha256_cache: str | None = None
         self._sha256_done = False
+        self._cached_session = None
         if session is not None or session_factory is not None:
             self.info = ProviderInfo(
                 id=PROVIDER_ID, kind="inpaint", version="1", licence_spdx="Apache-2.0",
@@ -191,11 +193,25 @@ class LamaOnnxProvider:
                 self._sha256_cache = None
         return self._sha256_cache
 
+    def unload(self) -> None:
+        """Drop the cached ONNX session (injected sessions included)."""
+        session = self._cached_session if self._cached_session is not None else self._session
+        self._cached_session = None
+        self._session = None
+        if session is not None:
+            _release(session)
+
+    close = unload
+    reset = unload
+
     def _create_session(self):
         if self._session is not None:
             return self._session, False
+        if self._cached_session is not None:
+            return self._cached_session, False
         if self._session_factory is not None:
-            return self._session_factory(), False
+            self._cached_session = self._session_factory()
+            return self._cached_session, False
         path, source = _resolve(self._model_path)
         if path is None or not path.is_file():
             where = f" at {path} (from {source})" if path else " (no SEMENT_LAMA_MODEL, no models/lama.onnx)"
@@ -203,7 +219,8 @@ class LamaOnnxProvider:
         import onnxruntime as ort
 
         session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-        return session, True
+        self._cached_session = session
+        return session, False
 
     def inpaint(self, image, mask, params=None, **kwargs):
         merged: dict = {}
@@ -275,8 +292,8 @@ class LamaOnnxProvider:
             candidate[y0:y1, x0:x1] = region
             return candidate, None, metrics
         finally:
-            if created:
-                _release(session)
+            # Session stays cached on the instance (ADR-0009); unload() drops it.
+            session = None
 
     __call__ = inpaint
 

@@ -261,6 +261,10 @@ class GroundingSamProvider:
         self._sam2_model = sam2_model if sam2_model is not None else sam2_dir
         self._gdino_factory = gdino_factory
         self._sam_factory = sam_factory
+        # SAM stays resident across segment() calls (ADR-0009); GDINO is
+        # loaded+released within each call (sequential-unload design).
+        self._sam_cache: tuple | None = None
+        self._gdino_cache: tuple | None = None
         if gdino_factory is not None or sam_factory is not None:
             self.info = ProviderInfo(
                 id=PROVIDER_ID, kind="segment", version="1",
@@ -315,6 +319,31 @@ class GroundingSamProvider:
                 "install it alongside the generative extra)") from exc
         return proc, model
 
+    def _get_sam(self, dtype, device):
+        if self._sam_cache is None:
+            self._sam_cache = self._load_sam(dtype, device)
+        return self._sam_cache
+
+    def unload(self) -> None:
+        """Release resident SAM (+ GDINO if held); next call reloads."""
+        for cache in (self._gdino_cache, self._sam_cache):
+            if cache:
+                proc, model = cache
+                _release(model)
+                _release(proc)
+        self._gdino_cache = None
+        self._sam_cache = None
+        gc.collect()
+        try:
+            import torch
+
+            _empty_cache(torch)
+        except Exception:
+            pass
+
+    close = unload
+    reset = unload
+
     def segment(self, image, prompt=None, prompts=None, labels=None,
                 threshold=DEFAULT_THRESHOLD, character_id=None,
                 start_index=1, **kwargs):
@@ -362,6 +391,7 @@ class GroundingSamProvider:
         gdino_proc = gdino_model = None
         try:
             gdino_proc, gdino_model = self._load_gdino(dtype, device)
+            self._gdino_cache = (gdino_proc, gdino_model)
             for label in label_list:
                 clean = label.rstrip(".")
                 sent = clean + "."  # E1: trailing period is critical ("person." 0.925 vs "person" 0.044)
@@ -388,6 +418,7 @@ class GroundingSamProvider:
         finally:
             _release(gdino_model)
             _release(gdino_proc)
+            self._gdino_cache = None
             del gdino_model, gdino_proc
             gc.collect()
             _empty_cache(torch_mod)
@@ -398,65 +429,59 @@ class GroundingSamProvider:
         # Stage 2: SAM2 per kept box.
         drafts: list[SegmentDraft] = []
         sam_proc = sam_model = None
-        try:
-            sam_proc, sam_model = self._load_sam(dtype, device)
-            for idx, (label, sent, score, box) in enumerate(detections):
-                inputs = sam_proc(images=pil_image, input_boxes=[[list(box)]], return_tensors="pt")
-                inputs = _move_inputs(inputs, torch_mod, device, dtype)
-                with _no_grad(torch_mod):
-                    out = sam_model(**inputs, multimask_output=False)
-                pred_masks = getattr(out, "pred_masks", None)
-                if pred_masks is None and isinstance(out, dict):
-                    pred_masks = out.get("pred_masks")
-                processed = sam_proc.post_process_masks(
-                    _cpu(pred_masks), original_sizes=[(h, w)])[0]
-                arr = np.asarray(_cpu(processed) if not hasattr(processed, "detach") else processed.detach().cpu())
-                if arr.ndim == 4:
-                    arr = arr[0, 0]
-                elif arr.ndim == 3:
-                    arr = arr[0]
-                mask_bool = arr.astype(bool) if arr.dtype == bool else arr > 0
-                if mask_bool.shape != (h, w):
-                    mask_bool = cv2.resize(
-                        mask_bool.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
-                if not mask_bool.any():
-                    continue
-                mask_u8 = (mask_bool.astype(np.uint8)) * 255
-                iou = None
-                raw_iou = getattr(out, "iou_scores", None)
-                if raw_iou is None and isinstance(out, dict):
-                    raw_iou = out.get("iou_scores", out.get("predicted_iou"))
-                iou_flat = _flat_floats(raw_iou)
-                if iou_flat:
-                    # SAM predicted IoU measures box-mask fit, not correctness (E1).
-                    iou = iou_flat[0]
-                ok, enc = cv2.imencode(".png", mask_u8)
-                if not ok:
-                    continue
-                mask_bytes = enc.tobytes()
-                params_hash = hashlib.sha256(
-                    mask_bytes + label.encode() + sent.encode()
-                    + str(box).encode() + str(score).encode()
-                ).hexdigest()
-                drafts.append(SegmentDraft(
-                    label=label,
-                    mask=mask_u8,
-                    mask_bytes=mask_bytes,
-                    bbox=_bbox_of(mask_u8),
-                    confidence=Confidence(detection=score, label=score, mask_iou_pred=iou),
-                    character_id=character_id,
-                    region_id=f"region-{start_index + len(drafts)}",
-                    provenance=Provenance(
-                        source="model", provider_id=PROVIDER_ID,
-                        provider_version="1", params_hash=params_hash, op_id=None,
-                    ),
-                ))
-        finally:
-            _release(sam_model)
-            _release(sam_proc)
-            del sam_model, sam_proc
-            gc.collect()
-            _empty_cache(torch_mod)
+        # Stage 2: SAM2 per kept box (resident on instance until unload()).
+        sam_proc, sam_model = self._get_sam(dtype, device)  # cached across calls; unload() releases
+        for idx, (label, sent, score, box) in enumerate(detections):
+            inputs = sam_proc(images=pil_image, input_boxes=[[list(box)]], return_tensors="pt")
+            inputs = _move_inputs(inputs, torch_mod, device, dtype)
+            with _no_grad(torch_mod):
+                out = sam_model(**inputs, multimask_output=False)
+            pred_masks = getattr(out, "pred_masks", None)
+            if pred_masks is None and isinstance(out, dict):
+                pred_masks = out.get("pred_masks")
+            processed = sam_proc.post_process_masks(
+                _cpu(pred_masks), original_sizes=[(h, w)])[0]
+            arr = np.asarray(_cpu(processed) if not hasattr(processed, "detach") else processed.detach().cpu())
+            if arr.ndim == 4:
+                arr = arr[0, 0]
+            elif arr.ndim == 3:
+                arr = arr[0]
+            mask_bool = arr.astype(bool) if arr.dtype == bool else arr > 0
+            if mask_bool.shape != (h, w):
+                mask_bool = cv2.resize(
+                    mask_bool.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+            if not mask_bool.any():
+                continue
+            mask_u8 = (mask_bool.astype(np.uint8)) * 255
+            iou = None
+            raw_iou = getattr(out, "iou_scores", None)
+            if raw_iou is None and isinstance(out, dict):
+                raw_iou = out.get("iou_scores", out.get("predicted_iou"))
+            iou_flat = _flat_floats(raw_iou)
+            if iou_flat:
+                # SAM predicted IoU measures box-mask fit, not correctness (E1).
+                iou = iou_flat[0]
+            ok, enc = cv2.imencode(".png", mask_u8)
+            if not ok:
+                continue
+            mask_bytes = enc.tobytes()
+            params_hash = hashlib.sha256(
+                mask_bytes + label.encode() + sent.encode()
+                + str(box).encode() + str(score).encode()
+            ).hexdigest()
+            drafts.append(SegmentDraft(
+                label=label,
+                mask=mask_u8,
+                mask_bytes=mask_bytes,
+                bbox=_bbox_of(mask_u8),
+                confidence=Confidence(detection=score, label=None, mask_iou_pred=iou),
+                character_id=character_id,
+                region_id=f"region-{start_index + len(drafts)}",
+                provenance=Provenance(
+                    source="model", provider_id=PROVIDER_ID,
+                    provider_version="1", params_hash=params_hash, op_id=None,
+                ),
+            ))
         return drafts
 
     __call__ = segment

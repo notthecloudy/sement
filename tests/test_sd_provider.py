@@ -98,7 +98,7 @@ def test_registry_env_unset_is_missing_weights(tmp_path, monkeypatch):
     assert info.id == "sd-inpaint"
     assert info.kind == "inpaint"
     assert info.licence_spdx == "CreativeML-OpenRAIL-M"
-    assert info.vram_estimate_mb == 1300
+    assert info.vram_estimate_mb == 2160  # measured load+infer peak (ADR-0009)
     assert is_available("sd-inpaint") is False
     assert get_provider("sd-inpaint") is None
     caps = {c["id"]: c for c in capabilities_dict()}
@@ -239,6 +239,26 @@ def test_fake_pipeline_defaults_seed_steps_guidance():
     assert metrics["steps"] == 20
     assert metrics["guidance"] == 7.5
     assert pipe.call_kwargs["generator"].seed == 42
+
+
+def test_pipeline_cached_across_calls_unload_reloads():
+    calls = {"n": 0}
+    pipe = FakePipeline()
+
+    def factory(arg):
+        calls["n"] += 1
+        return pipe
+
+    provider = SdInpaintProvider(
+        pipeline_factory=factory,
+        generator_factory=lambda seed: FakeGenerator().manual_seed(seed))
+    provider.inpaint(_image(), _mask(), {"prompt": "hair"})
+    _, _, metrics2 = provider.inpaint(_image(), _mask(), {"prompt": "hair"})
+    assert calls["n"] == 1  # loaded once, cached on the instance
+    assert "load_ms" not in metrics2  # nothing loaded on the second call
+    provider.unload()
+    provider.inpaint(_image(), _mask(), {"prompt": "hair"})
+    assert calls["n"] == 2
 
 
 def test_pipeline_instance_injection_without_model_dir(monkeypatch):

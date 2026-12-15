@@ -192,12 +192,13 @@ def test_segment_trailing_period_top_box_threshold_clipping_and_iou():
     assert int((hair.mask > 0).sum()) == 64 * 28
     assert hair.mask.dtype == np.uint8
     assert hair.confidence.detection == pytest.approx(0.88)
-    assert hair.confidence.label == pytest.approx(0.88)
+    assert hair.confidence.label is None  # no label==detection aliasing (ADR-0007)
     assert hair.confidence.mask_iou_pred == pytest.approx(0.9)
 
     assert face.bbox == [8, 8, 20, 20]
     assert int((face.mask > 0).sum()) == 12 * 12
     assert face.confidence.detection == pytest.approx(0.86)
+    assert face.confidence.label is None
     assert face.confidence.mask_iou_pred == pytest.approx(0.77)
 
     for d in drafts:
@@ -208,13 +209,21 @@ def test_segment_trailing_period_top_box_threshold_clipping_and_iou():
     assert provider.info.status == "available"
 
 
-def test_segment_releases_gdino_before_sam_load():
+def test_segment_releases_gdino_before_sam_and_keeps_sam_resident():
     provider, state = _fake_provider(_boxes())
     provider.segment(_img(), ["face"])
     events = state["events"]
     assert events.index("gdino_factory") < events.index("gdino_close")
     assert events.index("gdino_close") < events.index("sam_factory")
-    assert events.index("sam_factory") < events.index("sam_close")
+    # SAM stays resident on the instance across calls (ADR-0009).
+    assert "sam_close" not in events
+    provider.segment(_img(), ["face"])
+    assert state["events"].count("gdino_factory") == 2  # GDINO per call
+    assert state["events"].count("sam_factory") == 1  # SAM cached
+    provider.unload()
+    assert "sam_close" in state["events"]
+    provider.segment(_img(), ["face"])
+    assert state["events"].count("sam_factory") == 2  # reloaded after unload
 
 
 def test_segment_threshold_drop_never_loads_sam():
@@ -243,45 +252,52 @@ def _engine_fake_provider():
     return provider
 
 
-def test_engine_analyse_stores_regions_character_and_record(shirt_project):
+def test_engine_analyse_stores_proposals_and_record(shirt_project):
     engine = shirt_project["engine"]
     fake = _engine_fake_provider()
+    accepted_before = [r.id for r in engine.manifest.regions]
     result = engine.analyse(["hair", "face"], provider=fake)
 
-    regions = result["regions"]
-    assert [r.label for r in regions] == ["hair", "face"]
+    proposals = result["proposals"]
+    assert list(result) == proposals
+    assert [p.prompt for p in proposals] == ["hair", "face"]
+    assert all(p.label is None for p in proposals)
     assert result["provider"] == "grounding-sam"
-    for r in regions:
-        assert r.stale is False
-        assert engine.store.exists(r.mask_blob)
-        mask = engine.region_mask(r)
+    for p in proposals:
+        assert p.stale is False
+        assert p.status == "proposal"
+        assert engine.store.exists(p.mask_blob)
+        mask = engine.region_mask(p)
         assert int(mask.sum()) > 0
-        assert r.appearance is not None
-        assert r.appearance.mean_lab is not None and len(r.appearance.mean_lab) == 3
-        assert r.provenance.provider_id == "grounding-sam"
-        assert r.provenance.source == "model"
-    assert regions[0].confidence.mask_iou_pred == pytest.approx(0.91)
-    assert regions[0].confidence.detection == pytest.approx(0.9)
+        assert p.appearance is not None
+        assert p.appearance.mean_lab is not None and len(p.appearance.mean_lab) == 3
+        assert p.provenance.provider_id == "grounding-sam"
+        assert p.provenance.source == "model"
+        assert p.provenance.prompt == p.prompt
+        assert p.source_head_op == -1
+    assert proposals[0].confidence.mask_iou_pred == pytest.approx(0.91)
+    assert proposals[0].confidence.detection == pytest.approx(0.9)
+    assert proposals[0].confidence.label is None
 
-    assert len(engine.manifest.characters) == 1
-    char = engine.manifest.characters[0]
-    assert char.label == "character"
-    assert char.bbox == [4, 4, 40, 40]
-    assert all(r.character_id == char.id for r in regions)
+    # analyse never touches accepted regions or characters
+    assert [r.id for r in engine.manifest.regions] == accepted_before
+    assert [r.label for r in engine.manifest.regions] == ["shirt"]
+    assert [p.id for p in engine.manifest.proposals] == [p.id for p in proposals]
 
     assert len(engine.manifest.analyses) == 1
     record = engine.manifest.analyses[0]
     assert record["provider_id"] == "grounding-sam"
     assert record["labels"] == ["hair", "face"]
-    assert record["region_ids"] == [r.id for r in regions]
+    assert record["proposal_ids"] == [p.id for p in proposals]
+    assert record["region_ids"] == [p.id for p in proposals]
     assert record["ts"]
-    assert record["regions"] and record["replaced_regions"]
+    assert "replaced_regions" not in record
 
-    # second analyse replaces regions, keeps single character
+    # second analyse appends proposals; accepted regions still untouched
     result2 = engine.analyse(["hair"], provider=fake)
-    assert [r.label for r in result2["regions"]] == ["hair"]
-    assert [r.label for r in engine.manifest.regions] == ["hair"]
-    assert len(engine.manifest.characters) == 1
+    assert [p.prompt for p in result2["proposals"]] == ["hair"]
+    assert [r.label for r in engine.manifest.regions] == ["shirt"]
+    assert len(engine.manifest.proposals) == 3
     assert len(engine.manifest.analyses) == 2
     assert any("single-figure" in w for w in result2["warnings"])
 
@@ -301,7 +317,8 @@ def test_engine_analyse_unknown_label_warns_not_fakes(shirt_project):
     engine = shirt_project["engine"]
     fake = _engine_fake_provider()
     result = engine.analyse(["hair", "nonexistent-thing"], provider=fake)
-    assert [r.label for r in result["regions"]] == ["hair"]
+    assert [p.prompt for p in result["proposals"]] == ["hair"]
+    assert [r.label for r in engine.manifest.regions] == ["shirt"]  # untouched
     assert any("nonexistent-thing" in w for w in result["warnings"])
 
 
@@ -332,10 +349,14 @@ def test_cli_analyse_success_summary(shirt_project, monkeypatch, capsys):
     assert rc == 0
     payload = json.loads(out)
     assert payload["provider"] == "grounding-sam"
-    assert [r["label"] for r in payload["regions_created"]] == ["hair", "face"]
-    first = payload["regions_created"][0]
+    assert "regions_created" not in payload
+    assert [r["prompt"] for r in payload["proposals"]] == ["hair", "face"]
+    first = payload["proposals"][0]
     assert first["id"] and first["bbox"] == [4, 4, 20, 20]
+    assert first["label"] is None
+    assert first["source_head_op"] == -1
     assert first["confidence"]["detection"] == pytest.approx(0.9)
+    assert first["confidence"]["label"] is None
     assert "warnings" in payload
 
 
@@ -382,7 +403,13 @@ def test_mcp_analyse_labels_available_provider_runs(tmp_path, monkeypatch):
     assert "error_code" not in res, res
     assert res["ml_analysis_performed"] is True
     assert res["provider"] == "grounding-sam"
-    assert [r["label"] for r in res["regions"]] == ["hair"]
+    assert [r["prompt"] for r in res["proposals"]] == ["hair"]
+    assert res["proposals"][0]["label"] is None
+    assert res["proposals"][0]["display_label"] == "hair"
+    assert res["proposals"][0]["confidence"]["detection"] == pytest.approx(0.9)
+    assert res["proposals"][0]["confidence"]["label"] is None
+    # accepted regions unchanged by analyse
+    assert [r["label"] for r in res["regions"]] == ["shirt"]
 
 
 # --- real integration (gated) ---

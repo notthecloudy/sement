@@ -92,13 +92,18 @@ def _ws(workspace: str | Path | None) -> Path:
 
 
 def _inside(ws: Path, user: Any, what: str = "path", base: Path | None = None) -> Path:
-    """Resolve ``user`` against ``base`` (default workspace); reject escapes."""
+    """Resolve ``user`` against ``base`` (default workspace); reject escapes.
+
+    Both sides are fully resolved (symlinks followed) before the containment
+    check, so a symlink inside the workspace pointing outside is rejected.
+    """
     if user is None or (isinstance(user, str) and not user.strip()):
         raise _ToolError("E_INVALID_PATH", f"{what} required")
+    ws_resolved = Path(ws).resolve()
     p = Path(str(user)).expanduser()
     cand = p if p.is_absolute() else (base or ws) / p
     cand = cand.resolve()
-    if cand != ws and ws not in cand.parents:
+    if cand != ws_resolved and ws_resolved not in cand.parents:
         raise _ToolError("E_INVALID_PATH", f"{what} escapes workspace: {user!r}")
     return cand
 
@@ -114,18 +119,42 @@ def _source_dict(manifest) -> dict[str, Any]:
 
 
 def _region_dict(region) -> dict[str, Any]:
+    label = getattr(region, "label", None)
     return {
         "id": region.id,
-        "label": region.label,
-        "custom": bool(region.custom),
-        "stale": bool(region.stale),
+        "label": label,
+        # Display fallback: drafts carry their suggested label in prompt.
+        "display_label": label or getattr(region, "prompt", None) or label,
+        "custom": bool(getattr(region, "custom", False)),
+        "stale": bool(getattr(region, "stale", False)),
+        "status": getattr(region, "status", "accepted"),
+        "scope": getattr(region, "scope", "character"),
         "character_id": region.character_id,
         "bbox": list(region.bbox),
         "confidence": region.confidence.model_dump(mode="json"),
         "mask_blob": region.mask_blob,
-        "depth_rank": region.depth_rank,
-        "visible": region.visible,
+        "depth_rank": getattr(region, "depth_rank", 0),
+        "visible": getattr(region, "visible", True),
         "provenance": region.provenance.model_dump(mode="json"),
+    }
+
+
+def _proposal_dict(proposal) -> dict[str, Any]:
+    return {
+        "id": proposal.id,
+        "prompt": getattr(proposal, "prompt", None),
+        "label": getattr(proposal, "label", None),
+        "display_label": getattr(proposal, "label", None)
+        or getattr(proposal, "prompt", None),
+        "status": getattr(proposal, "status", "proposal"),
+        "scope": getattr(proposal, "scope", "character"),
+        "character_id": proposal.character_id,
+        "bbox": list(proposal.bbox),
+        "confidence": proposal.confidence.model_dump(mode="json"),
+        "mask_blob": proposal.mask_blob,
+        "source_head_op": proposal.source_head_op,
+        "source_sha256": proposal.source_sha256,
+        "provenance": proposal.provenance.model_dump(mode="json"),
     }
 
 
@@ -214,6 +243,8 @@ def inspect_project(workspace: str | Path, project: str) -> dict[str, Any]:
                 for c in m.characters
             ],
             "regions": [_region_dict(r) for r in m.regions],
+            "proposals": [_proposal_dict(p) for p in getattr(m, "proposals", [])],
+            "proposals_count": len(getattr(m, "proposals", [])),
             "head_op": m.head_op,
             "ops_count": len(m.ops),
         }
@@ -353,7 +384,8 @@ def analyse(
 
         ml_performed = False
         analysis_source = "existing/manual regions only"
-        result_regions = m.regions
+        result_regions = m.regions  # accepted regions; analyse never touches them
+        result_proposals = list(getattr(m, "proposals", []))
         chosen_provider = None
         analysis_record = None
         if label_list:
@@ -368,7 +400,7 @@ def analyse(
                     )
                     ml_performed = True
                     analysis_source = chosen_provider
-                    result_regions = res["regions"]
+                    result_proposals = list(res["proposals"])
                     analysis_record = res["analysis"]
                     warnings = list(res["warnings"])
                 except ProviderMissingError as exc:
@@ -386,6 +418,7 @@ def analyse(
         return {
             "project": str(project),
             "regions": [_region_dict(r) for r in result_regions],
+            "proposals": [_proposal_dict(p) for p in result_proposals],
             "providers": caps,
             "capabilities": caps,
             "provider_statuses": {p["id"]: p["status"] for p in caps},
@@ -416,8 +449,6 @@ def _preview(
     provider = kw.get("provider_id") or kw.get("provider")
     if provider:
         request["provider_id"] = canonical_provider_id(str(provider))
-    if kw.get("confirm_low_confidence"):
-        request["confirm_low_confidence"] = True
     result = engine.preview(request)
     engine.save_pending(result)
     preview_path = proj / f"preview-{result.result_id}.png"
@@ -547,13 +578,17 @@ def preview_fill(
 
 
 def commit_preview(
-    workspace: str | Path, project: str, result_id: str
+    workspace: str | Path, project: str, result_id: str,
+    confirm_degraded: bool = False, **kw: Any,
 ) -> dict[str, Any]:
     try:
         ws = _ws(workspace)
         engine, _ = _load_engine(ws, project)
         result = engine.load_pending(str(result_id))
-        op = engine.commit(result)
+        op = engine.commit(
+            result,
+            confirm_degraded=bool(confirm_degraded or kw.get("confirm_degraded", False)),
+        )
         return {
             "committed": True,
             "result_id": result.result_id,
@@ -695,8 +730,10 @@ class WorkspaceTools:
                             negative_prompt=negative_prompt, seed=seed, steps=steps,
                             guidance=guidance, **kw)
 
-    def commit_preview(self, project: str, result_id: str) -> dict[str, Any]:
-        return commit_preview(self.workspace, project, result_id)
+    def commit_preview(self, project: str, result_id: str,
+                       confirm_degraded: bool = False) -> dict[str, Any]:
+        return commit_preview(self.workspace, project, result_id,
+                              confirm_degraded=confirm_degraded)
 
     def discard_preview(self, project: str, result_id: str) -> dict[str, Any]:
         return discard_preview(self.workspace, project, result_id)
@@ -807,9 +844,11 @@ def register_tools(server: Any, workspace: str | Path) -> Any:
             negative_prompt=negative_prompt, seed=seed, steps=steps, guidance=guidance,
         )
 
-    def commit_preview_tool(project: str, result_id: str) -> dict[str, Any]:
+    def commit_preview_tool(project: str, result_id: str,
+                            confirm_degraded: bool = False) -> dict[str, Any]:
         """Commit a pending preview result."""
-        return tools.commit_preview(project, result_id)
+        return tools.commit_preview(project, result_id,
+                                    confirm_degraded=confirm_degraded)
 
     def discard_preview_tool(project: str, result_id: str) -> dict[str, Any]:
         """Discard a pending preview result."""

@@ -76,6 +76,25 @@ def test_fake_session_shapes_normalization_and_assembly(tmp_path, monkeypatch):
     assert (x1 - x0) == (y1 - y0)  # square crop
 
 
+def test_session_cached_across_calls_unload_reloads():
+    made = []
+
+    def factory():
+        session = FakeSession()
+        made.append(session)
+        return session
+
+    provider = LamaOnnxProvider(session_factory=factory)
+    provider.inpaint(_image(255), _mask())
+    provider.inpaint(_image(255), _mask())
+    assert len(made) == 1  # session created once, cached on the instance
+    assert made[0].closed is False
+    provider.unload()
+    assert made[0].closed is True
+    provider.inpaint(_image(255), _mask())
+    assert len(made) == 2
+
+
 def test_pixel_art_uses_nearest_back_resize():
     class GradientSession(FakeSession):
         def run(self, output_names, feeds):

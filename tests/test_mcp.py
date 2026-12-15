@@ -284,10 +284,25 @@ def test_preview_fill_sd_fake_provider_preview_and_commit(tmp_path, monkeypatch)
     assert res["degraded"] is False
     assert res["committed"] is False
     assert seen["prompt"] == "short black hair" and seen["seed"] == 42
-    assert (ws / "proj" / "pending.json").exists()
+    assert (ws / "proj" / "pending" / f"{res['result_id']}.json").exists()
+    assert not (ws / "proj" / "pending.json").exists()
     assert ms.current_info(ws, "proj")["head_op"] == -1
 
     committed = ms.commit_preview(ws, "proj", res["result_id"])
+    assert committed["committed"] is True, committed
+    assert committed["head_op"] == 0
+
+
+def test_degraded_commit_requires_confirm(tmp_path):
+    ws = tmp_path / "ws"
+    _setup_project(ws)
+    fill = ms.preview_fill(ws, "proj", {"label": "shirt"})
+    assert "error_code" not in fill, fill
+    assert fill["degraded"] is True  # classical telea is honestly degraded
+    blocked = ms.commit_preview(ws, "proj", fill["result_id"])
+    _assert_error(blocked, "E_DEGRADED_CONFIRM_REQUIRED")
+    assert ms.current_info(ws, "proj")["head_op"] == -1
+    committed = ms.commit_preview(ws, "proj", fill["result_id"], confirm_degraded=True)
     assert committed["committed"] is True, committed
     assert committed["head_op"] == 0
 
