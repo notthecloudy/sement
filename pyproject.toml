@@ -12,6 +12,7 @@ dependencies = [
     "Pillow",
     "opencv-python-headless",
     "pydantic>=2",
+    "mcp==2.3.0",
 ]
 
 [project.optional-dependencies]
