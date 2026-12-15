@@ -181,7 +181,7 @@ class Provenance(_Model):
     accepted_by: str | None = None
 
 
-RegionStatus = Literal["proposal", "accepted", "rejected", "superseded"]
+RegionStatus = Literal["proposal", "accepted", "rejected", "superseded", "deleted"]
 RegionScope = Literal["character", "scene"]
 
 

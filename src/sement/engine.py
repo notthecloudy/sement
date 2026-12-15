@@ -12,6 +12,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from . import mask_ops
 from .appearance import compute_appearance
 from .composite import composite, feather_mask, outside_diff, to_bool_mask
 from .ops.color import recolour
@@ -35,6 +36,7 @@ from .schema import (
     ProviderFailedError,
     ProviderMissingError,
     Region,
+    Relation,
     StalePlanError,
     is_custom_label,
 )
@@ -701,6 +703,454 @@ class Engine:
             self.manifest.regions.append(region)
             self.save()
             return region
+
+    # --- manual mask editing (M1 Lane A) ---
+    _MASK_OPS = {
+        "brush", "polygon", "lasso", "rectangle", "ellipse", "grow",
+        "contract", "feather", "invert", "union", "intersect", "subtract",
+        "duplicate", "clear",
+    }
+
+    @staticmethod
+    def _mask_params_jsonable(value):
+        if isinstance(value, dict):
+            return {str(k): Engine._mask_params_jsonable(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [Engine._mask_params_jsonable(v) for v in value]
+        if isinstance(value, np.bool_):
+            return bool(value)
+        if isinstance(value, np.integer):
+            return int(value)
+        if isinstance(value, np.floating):
+            return float(value)
+        if isinstance(value, (str, int, float, bool)) or value is None:
+            return value
+        return str(value)
+
+    @staticmethod
+    def _mask_bbox(fg) -> list[int]:
+        ys, xs = np.where(fg)
+        return [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+
+    @staticmethod
+    def _validate_mask_result(result, op_name: str) -> np.ndarray:
+        arr = np.asarray(result)
+        fg = arr.astype(bool) if arr.dtype == bool else arr > 127
+        if not fg.any():
+            raise InvalidRegionError(
+                f"mask op {op_name!r} produced an empty mask; refusing")
+        if fg.all():
+            raise InvalidRegionError(
+                f"mask op {op_name!r} produced a full-canvas mask; refusing")
+        return fg
+
+    def _mask_appearance(self, result_u8, fallback):
+        try:
+            fg = np.asarray(result_u8) > 127
+            if not fg.any():
+                return fallback.model_copy(deep=True) if fallback else None
+            return Appearance(**compute_appearance(self.current_array(), fg))
+        except Exception:
+            return fallback.model_copy(deep=True) if fallback else None
+
+    def _append_history_op(self, op_type, region_id, params, actor, *,
+                           input_blob, output_blob, affected_blob=None,
+                           stage_blobs=None) -> OpRecord:
+        """Append a hash-chained OpRecord and advance head (commit pattern).
+
+        ``output_blob`` stays the head image blob: mask ops do not alter the
+        image, and the new mask blob is carried in affected/stage blobs.
+        """
+        head_before = self._head_record()
+        parent_id = head_before.op_id if head_before else None
+        parent_hash = (
+            head_before.op_hash if head_before and head_before.op_hash
+            else genesis_hash(self.manifest.project_id)
+        )
+        clean_params = self._mask_params_jsonable(dict(params or {}))
+        index = len(self.manifest.ops)
+        op = OpRecord(
+            index=index,
+            type=op_type,
+            plan_hash=_sha({
+                "op": op_type, "region_id": region_id, "params": clean_params,
+                "head_op": self.manifest.head_op, "index": index,
+            }),
+            op_id=uuid.uuid4().hex,
+            parent_id=parent_id,
+            parent_hash=parent_hash,
+            op_hash="",
+            catalogue_op=op_type,
+            region_id=region_id,
+            input_blob=input_blob,
+            output_blob=output_blob,
+            affected_blob=affected_blob,
+            uncertainty_blob=None,
+            stage_blobs=dict(stage_blobs or {}),
+            params=clean_params,
+            seed=None,
+            actor=actor,
+            confirm_degraded=False,
+            providers_used=["manual"],
+            degraded=False,
+            metrics={},
+            ts=datetime.now(timezone.utc).isoformat(),
+        )
+        op.op_hash = op_record_hash(op)
+        self.manifest.ops.append(op)
+        self.manifest.head_op = index
+        return op
+
+    def _mint_mask_region(self, *, op_name, actor, label, custom, character_id,
+                          scope, derived_from, mask_blob, bbox, appearance,
+                          confidence, provenance, op_params, visible=True,
+                          depth_rank=0, occluded_by=None, stale=False,
+                          region_id=None) -> Region:
+        """Append a new Region + history op and save. Caller holds the lock
+        and has already validated/stored the mask blob."""
+        head_blob = self._head_blob()
+        region = Region(
+            id=region_id or uuid.uuid4().hex,
+            character_id=character_id,
+            label=label,
+            custom=bool(custom),
+            status="accepted",
+            scope=scope,
+            derived_from=list(derived_from),
+            geometry_head_op=self.manifest.head_op,
+            mask_blob=mask_blob,
+            bbox=list(bbox),
+            depth_rank=int(depth_rank),
+            visible=bool(visible),
+            occluded_by=list(occluded_by or []),
+            confidence=confidence,
+            appearance=appearance,
+            stale=bool(stale),
+            provenance=provenance,
+        )
+        self.manifest.regions.append(region)
+        op = self._append_history_op(
+            op_name, region.id, op_params, actor,
+            input_blob=head_blob, output_blob=head_blob,
+            affected_blob=mask_blob, stage_blobs={"mask_blob": mask_blob},
+        )
+        region.geometry_head_op = op.index
+        region.provenance.op_id = op.op_id
+        self.save()
+        return region
+
+    def _require_region(self, region_id) -> Region:
+        region = self.get_region(str(region_id)) if region_id is not None else None
+        if region is None:
+            raise NoTargetError(f"no region with id {region_id!r}")
+        return region
+
+    def _require_active_region(self, region_id) -> Region:
+        region = self._require_region(region_id)
+        if region.status != "accepted":
+            raise InvalidRegionError(
+                f"region {region.id!r} has status {region.status!r}; "
+                "only accepted regions can be edited")
+        return region
+
+    def _dispatch_mask_op(self, base_u8, op, params, shape) -> np.ndarray:
+        params = dict(params or {})
+        try:
+            if op == "brush":
+                if params.get("points") is None:
+                    raise InvalidRegionError("brush requires params['points']")
+                if params.get("radius") is None:
+                    raise InvalidRegionError("brush requires params['radius']")
+                return mask_ops.brush(
+                    base_u8, params["points"], params["radius"],
+                    erase=bool(params.get("erase", False)))
+            if op in ("polygon", "lasso"):
+                if params.get("points") is None:
+                    raise InvalidRegionError(f"{op} requires params['points']")
+                return getattr(mask_ops, op)(base_u8, params["points"])
+            if op == "rectangle":
+                p1, p2 = params.get("p1"), params.get("p2")
+                if (p1 is None or p2 is None) and params.get("points"):
+                    pts = list(params["points"])
+                    if len(pts) >= 2:
+                        p1, p2 = pts[0], pts[1]
+                if (p1 is None or p2 is None) and all(
+                        k in params for k in ("x", "y", "w", "h")):
+                    # x/y/w/h form: w/h are pixel counts.
+                    p1 = [params["x"], params["y"]]
+                    p2 = [params["x"] + params["w"] - 1,
+                          params["y"] + params["h"] - 1]
+                if p1 is None or p2 is None:
+                    raise InvalidRegionError(
+                        "rectangle requires p1/p2 (or x/y/w/h)")
+                return mask_ops.rectangle(base_u8, p1, p2)
+            if op == "ellipse":
+                center, axes = params.get("center"), params.get("axes")
+                corners = None
+                if params.get("p1") is not None and params.get("p2") is not None:
+                    corners = (params["p1"], params["p2"])
+                elif params.get("bbox") is not None and len(list(params["bbox"])) == 4:
+                    b = list(params["bbox"])
+                    corners = ([b[0], b[1]], [b[2], b[3]])
+                if (center is None or axes is None) and corners is not None:
+                    q1, q2 = _point_xy(corners[0]), _point_xy(corners[1])
+                    if q1 is not None and q2 is not None:
+                        center = [(q1[0] + q2[0]) / 2.0, (q1[1] + q2[1]) / 2.0]
+                        axes = [abs(q2[0] - q1[0]) / 2.0, abs(q2[1] - q1[1]) / 2.0]
+                if center is None or axes is None:
+                    raise InvalidRegionError(
+                        "ellipse requires center/axes (or p1/p2 bbox)")
+                return mask_ops.ellipse(base_u8, center, axes)
+            if op in ("grow", "contract", "feather"):
+                px = params.get("px", params.get("pixels", params.get("amount")))
+                if px is None:
+                    raise InvalidRegionError(f"{op} requires params['px']")
+                return getattr(mask_ops, op)(base_u8, px)
+            if op == "invert":
+                return mask_ops.invert(base_u8)
+            if op in ("union", "intersect", "subtract"):
+                other_id = (params.get("other_region_id")
+                            or params.get("other_id") or params.get("other"))
+                if other_id is None:
+                    raise InvalidRegionError(
+                        f"{op} requires params['other_region_id']")
+                other = self.get_region(str(other_id))
+                if other is None:
+                    if self.get_proposal(str(other_id)) is not None:
+                        raise InvalidRegionError(
+                            f"id {other_id!r} is a proposal, not an accepted region")
+                    raise NoTargetError(f"no region with id {other_id!r}")
+                if other.status == "deleted":
+                    raise InvalidRegionError(
+                        f"region {other.id!r} has status 'deleted'; "
+                        "cannot combine with a deleted region")
+                other_u8 = self.region_mask(other, shape).astype(np.uint8) * 255
+                return mask_ops.combine(base_u8, other_u8, op)
+            if op == "duplicate":
+                return np.array(base_u8, copy=True)
+            if op == "clear":
+                return mask_ops.clear(base_u8)
+            raise InvalidRegionError(
+                f"unknown mask op {op!r}; expected one of {sorted(self._MASK_OPS)}")
+        except mask_ops.MaskOpError as exc:
+            raise InvalidRegionError(str(exc)) from exc
+
+    def apply_mask_op(self, region_id: str, op: str, params: dict,
+                      actor: str = "user") -> Region:
+        """Apply a pure mask op to *region_id*'s mask, minting a new Region.
+
+        The source region stays active (derived edits are siblings).
+        Empty/full-canvas results are refused before any write, leaving
+        the project untouched.
+        """
+        with self._locked():
+            op_name = str(op).strip().lower()
+            if op_name not in self._MASK_OPS:
+                raise InvalidRegionError(
+                    f"unknown mask op {op!r}; expected one of {sorted(self._MASK_OPS)}")
+            source = self._require_active_region(region_id)
+            op_params = dict(params or {})
+            shape = (self.manifest.source.height, self.manifest.source.width)
+            base = self.region_mask(source, shape).astype(np.uint8) * 255
+            result = self._dispatch_mask_op(base, op_name, op_params, shape)
+            fg = self._validate_mask_result(result, op_name)
+            bbox = self._mask_bbox(fg)
+            result_u8 = np.asarray(result).astype(np.uint8)
+            blob = self.store.put_bytes(encode_png(result_u8))
+            label = op_params.get("label", source.label)
+            if label is not None:
+                label = str(label)
+            custom = bool(op_params.get(
+                "custom",
+                is_custom_label(label)
+                if (label and "label" in op_params) else source.custom))
+            prov = source.provenance.model_copy(deep=True)
+            prov.source = "derived"
+            prov.provider_id = "manual"
+            prov.accepted_by = actor
+            prov.source_head_op = self.manifest.head_op
+            prov.source_image_hash = self._head_blob()
+            prov.params_hash = hashlib.sha256(
+                f"{blob}:{op_name}:"
+                f"{_canonical_json(self._mask_params_jsonable(op_params))}"
+                .encode()).hexdigest()
+            if label is not None:
+                prov.prompt = label
+            return self._mint_mask_region(
+                op_name=op_name, actor=actor, label=label, custom=custom,
+                character_id=source.character_id, scope=source.scope,
+                derived_from=[source.id], mask_blob=blob, bbox=bbox,
+                appearance=self._mask_appearance(result_u8, source.appearance),
+                confidence=source.confidence.model_copy(deep=True),
+                provenance=prov,
+                op_params={**op_params, "source_region_id": source.id},
+                visible=source.visible, depth_rank=source.depth_rank,
+                occluded_by=list(source.occluded_by), stale=False,
+            )
+
+    def create_region(self, label: str, first_op: dict,
+                      actor: str = "user") -> Region:
+        """Create a Region by applying *first_op* to an empty canvas mask."""
+        with self._locked():
+            if label is None or not str(label).strip():
+                raise InvalidRegionError(
+                    "create_region requires a non-empty label")
+            region_label = str(label).strip()
+            if not isinstance(first_op, dict) or not first_op.get("op"):
+                raise InvalidRegionError(
+                    "create_region requires first_op={'op': ..., 'params': {...}}")
+            op_name = str(first_op["op"]).strip().lower()
+            if op_name not in self._MASK_OPS:
+                raise InvalidRegionError(
+                    f"unknown mask op {first_op['op']!r}; "
+                    f"expected one of {sorted(self._MASK_OPS)}")
+            op_params = dict(first_op.get("params") or {})
+            if op_params.get("label") is not None:
+                if not str(op_params["label"]).strip():
+                    raise InvalidRegionError(
+                        "create_region label override must be non-empty")
+                region_label = str(op_params["label"]).strip()
+            shape = (self.manifest.source.height, self.manifest.source.width)
+            base = np.zeros(shape, dtype=np.uint8)
+            result = self._dispatch_mask_op(base, op_name, op_params, shape)
+            fg = self._validate_mask_result(result, op_name)
+            bbox = self._mask_bbox(fg)
+            scope = str(op_params.get("scope")
+                        or first_op.get("scope") or "character")
+            if scope not in ("character", "scene"):
+                raise InvalidRegionError(f"invalid scope {scope!r}")
+            if scope == "scene":
+                character_id = None
+            else:
+                char = self._ensure_character(
+                    op_params.get("character_id") or first_op.get("character_id"),
+                    bbox=bbox)
+                character_id = char.id
+            custom = bool(op_params.get("custom", is_custom_label(region_label)))
+            result_u8 = np.asarray(result).astype(np.uint8)
+            blob = self.store.put_bytes(encode_png(result_u8))
+            prov = Provenance(
+                source="manual",
+                provider_id="manual",
+                provider_version="1",
+                params_hash=hashlib.sha256(
+                    f"{blob}:{op_name}:"
+                    f"{_canonical_json(self._mask_params_jsonable(op_params))}"
+                    .encode()).hexdigest(),
+                prompt=region_label,
+                source_head_op=self.manifest.head_op,
+                source_image_hash=self._head_blob(),
+                accepted_by=actor,
+            )
+            return self._mint_mask_region(
+                op_name=op_name, actor=actor, label=region_label,
+                custom=custom, character_id=character_id, scope=scope,
+                derived_from=[], mask_blob=blob, bbox=bbox,
+                appearance=self._mask_appearance(result_u8, None),
+                confidence=Confidence(), provenance=prov,
+                op_params=op_params, visible=True, depth_rank=0,
+                occluded_by=[], stale=False,
+            )
+
+    def rename_region(self, region_id, label, actor: str = "user") -> Region:
+        """Mint a new Region with *label*, superseding the old record."""
+        with self._locked():
+            old = self._require_active_region(region_id)
+            if label is None or not str(label).strip():
+                raise InvalidRegionError(
+                    "rename_region requires a non-empty label")
+            new_label = str(label).strip()
+            new_id = uuid.uuid4().hex
+            prov = old.provenance.model_copy(deep=True)
+            prov.accepted_by = actor
+            prov.source_head_op = self.manifest.head_op
+            prov.source_image_hash = self._head_blob()
+            prov.prompt = new_label
+            prov.params_hash = hashlib.sha256(
+                f"{old.mask_blob}:rename:{new_label}:{old.id}".encode()
+            ).hexdigest()
+            appearance = (
+                old.appearance.model_copy(deep=True) if old.appearance else None)
+            old.status = "superseded"
+            self.manifest.relations.append(
+                Relation(type="SUPERSEDES", **{"from": new_id}, to=old.id))
+            return self._mint_mask_region(
+                op_name="region_rename", actor=actor, label=new_label,
+                custom=is_custom_label(new_label),
+                character_id=old.character_id, scope=old.scope,
+                derived_from=[old.id], mask_blob=old.mask_blob,
+                bbox=list(old.bbox), appearance=appearance,
+                confidence=old.confidence.model_copy(deep=True),
+                provenance=prov,
+                op_params={"label": new_label, "source_region_id": old.id},
+                visible=old.visible, depth_rank=old.depth_rank,
+                occluded_by=list(old.occluded_by), stale=old.stale,
+                region_id=new_id,
+            )
+
+    def delete_region(self, region_id, actor: str = "user") -> Region:
+        """Mark a region deleted (in place); its mask blob stays for GC."""
+        with self._locked():
+            region = self._require_region(region_id)
+            if region.status == "deleted":
+                raise InvalidRegionError(
+                    f"region {region.id!r} is already deleted")
+            region.status = "deleted"
+            head_blob = self._head_blob()
+            self._append_history_op(
+                "region_delete", region.id, {"region_id": region.id}, actor,
+                input_blob=head_blob, output_blob=head_blob,
+                affected_blob=region.mask_blob,
+                stage_blobs={"mask_blob": region.mask_blob})
+            self.save()
+            return region
+
+    def duplicate_region(self, region_id, actor: str = "user") -> Region:
+        return self.apply_mask_op(region_id, "duplicate", {}, actor=actor)
+
+    def set_region_visible(self, region_id, visible: bool,
+                           actor: str = "user") -> Region:
+        """Toggle visibility in place (as stale/status are mutated elsewhere)."""
+        with self._locked():
+            region = self._require_region(region_id)
+            if region.status == "deleted":
+                raise InvalidRegionError(
+                    f"region {region.id!r} has status 'deleted'; "
+                    "cannot change visibility of a deleted region")
+            region.visible = bool(visible)
+            head_blob = self._head_blob()
+            self._append_history_op(
+                "region_set_visible", region.id,
+                {"region_id": region.id, "visible": bool(visible)}, actor,
+                input_blob=head_blob, output_blob=head_blob,
+                affected_blob=region.mask_blob,
+                stage_blobs={"mask_blob": region.mask_blob})
+            self.save()
+            return region
+
+    def revalidate_region(self, region_id, actor: str = "user") -> Region:
+        """Clear the stale flag in place (mirrors commit's in-place stale=set)
+        and persist, unblocking build_plan/execute_plan for this region."""
+        with self._locked():
+            region = self._require_region(region_id)
+            if region.status == "deleted":
+                raise InvalidRegionError(
+                    f"region {region.id!r} has status 'deleted'; "
+                    "cannot revalidate a deleted region")
+            region.stale = False
+            head_blob = self._head_blob()
+            self._append_history_op(
+                "region_revalidate", region.id,
+                {"region_id": region.id}, actor,
+                input_blob=head_blob, output_blob=head_blob,
+                affected_blob=region.mask_blob,
+                stage_blobs={"mask_blob": region.mask_blob})
+            self.save()
+            return region
+
+    def list_regions(self) -> list[Region]:
+        """All regions (accepted, superseded and deleted) in project order."""
+        return list(self.manifest.regions)
 
     analyze = analyse
 
