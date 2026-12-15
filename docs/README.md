@@ -86,3 +86,19 @@ Status key: `current` = describes landed code · `measured` = numbers from E1/E2
 | [production/migration-strategy.md](production/migration-strategy.md) | PoC → production migration path | pending-E1/E2 |
 | [production/technical-debt.md](production/technical-debt.md) | Known PoC shortcuts from actual code | current |
 | [production/implementation-roadmap.md](production/implementation-roadmap.md) | Milestones M1–M6 gated by E1/E2/E3, exit criteria | pending-E1/E2 |
+
+## Validation 2
+
+Branch `validation-2`: GT segmentation eval, structural benchmark, confidence calibration, SD safety, dataset + licensing. Master: [validation-2/report.md](validation-2/report.md).
+
+| Doc | Purpose | Status |
+|---|---|---|
+| [validation-2/report.md](validation-2/report.md) | Executive summary + decision-gate table (10 capabilities) | **current (measured)** |
+| [validation-2/dataset.md](validation-2/dataset.md) | 37-entry dataset: strata, schema, provenance, human-review queue (9 Commons) | **current (measured)** |
+| [validation-2/segmentation-results.md](validation-2/segmentation-results.md) | GT eval: 39.9% correct, oracle separation, left/right collapse, timing | **current (measured)** |
+| [validation-2/structural-editing-results.md](validation-2/structural-editing-results.md) | Warp extend/shorten/move, LaMa stage-2 negative result, determinism | **current (measured)** |
+| [validation-2/confidence-calibration.md](validation-2/confidence-calibration.md) | Detection/SAM/label confidence: no auto threshold survives; policy + API guidance | **current (measured)** |
+| [validation-2/generative-safety.md](validation-2/generative-safety.md) | SD checker on/off experiment (C2 false positive) + shipped `E_SAFETY_BLOCKED` policy | **current (measured)** |
+| [validation-2/licensing-review.md](validation-2/licensing-review.md) | Candidate matrix (BUNDLE_OK / LOCAL_EVAL_ONLY / REJECT), Commons recipe, weights | current |
+| [validation-2/reproduction.md](validation-2/reproduction.md) | Measured env, exact commands per artifact, `/tmp`-only artifacts + reacquisition, determinism | current |
+| [validation-2/production-recommendations.md](validation-2/production-recommendations.md) | Retain / extend / redesign-research, rewrite scope, prioritised risks | current |
