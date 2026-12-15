@@ -1,0 +1,64 @@
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
+@import "@heroui/react/styles";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-system, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "IBM Plex Sans", ui-sans-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #0e1013;
+  --panel: #16191f;
+  --panel-2: #1c2027;
+  --line: #2a2f39;
+  --ink: #eef0f4;
+  --ink-2: #c3c9d4;
+  --ink-3: #9aa3b2;
+  --accent: #ffb224;
+  --accent-ink: #1a1200;
+  --good: #4cc38a;
+  --bad: #ff6369;
+  --warn: #ffb224;
+  --info: #6cb2f5;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+.font-display { font-family: var(--font-display); }
+.font-mono2 { font-family: var(--font-mono); }
+
+/* Thin scrollbars for panel density */
+* { scrollbar-width: thin; scrollbar-color: #343b47 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #343b47; border-radius: 4px; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+canvas.gl-surface { touch-action: none; display: block; }
+
+input[type="range"] { accent-color: var(--accent); }
+
+@media (max-width: 899px) {
+  .app-shell { overflow-y: auto; }
+  .app-main { flex-direction: column !important; }
+  .side-panel { width: 100% !important; max-height: 46vh; }
+}
