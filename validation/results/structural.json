@@ -1,0 +1,1285 @@
+{
+  "header": {
+    "benchmark": "structural axial warp (+fill stages) on rendered/drawn artwork with GT masks",
+    "timestamp_utc": "2026-12-15T18:23:43.756023+00:00",
+    "git_head": "5e3b39c",
+    "script": "validation/structural_benchmark.py",
+    "manifest": "validation/manifests/programmatic.json",
+    "python": "3.12.16",
+    "numpy": "2.5.5",
+    "cv2": "5.1.0",
+    "onnxruntime": "1.32.0",
+    "lama_model": {
+      "path": "/tmp/opencode/lama/inpainting_lama_2025jan.onnx",
+      "exists": true,
+      "sha256": "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2",
+      "used": true
+    },
+    "methodology": {
+      "anchor_tip_rule": "PCA principal axis of GT arm-mask pixels, oriented away from upper_clothing (torso) centroid. tip = distal extreme pixel along +axis. anchor = proximal extreme pixel inset along +axis by 10% of projection range.",
+      "gt_mask_cleaning": "Before derivation/import, GT masks are speck-filtered: keep connected components with area >= 20% of the largest component (per-case raw/kept counts in arm_mask_cleaning/torso_mask_cleaning). Raw masks carry material-override decode specks (e.g. B8 arm_left: 263 components, largest 4538px, remainder specks incl. one at (375,632) that hijacked PCA extremes with the raw mask; B3 arm_left: 223 components of which 3 fragments >=20% of largest are the real visible arm pieces). The cleaned mask is the imported warp region; hole/vacated/ROI/footprint all derive from it.",
+      "torso_part_label": "upper_clothing",
+      "extend_target": "target_tip = anchor + (tip-anchor)*scale_factor",
+      "shorten_target": "target_tip = anchor + (tip-anchor)*scale_factor (0.75)",
+      "move_target": "target_tip = tip + perp_src*40px + axis_src*(0.15*|tip-anchor|), perp_src/axis_src from warp anchor->tip vector. Warp math (ops/warp.py) supports this as rotation+axial scale about anchor (perp coordinate preserved, scale=|target-anchor|/|tip-anchor| must be in [0.7,1.6]); it does not bend limbs.",
+      "hole_definition": "Engine warp uncertainty blob: destination-footprint pixels whose rounded sampled source lies outside the source limb mask (warp.py holes); Telea-filled inside warp, also stage-2 fill mask source for S2.",
+      "vacated_shorten_definition": "GT arm-mask pixels with axial projection along anchor->tip axis greater than (target_tip-anchor) projection.",
+      "vacated_move_definition": "original arm mask minus destination footprint of moved mask.",
+      "endpoint_error": "Distance from intended target_tip to achieved tip: diff-region (output vs original) pixel farthest along target axis from anchor within ROI = bbox(arm|footprint) dilated 80px; shortened cases restricted to destination footprint (else vacated original tip dominates). endpoint_error_warp_stage_px measured on the warp-stage output before any fill.",
+      "outside_expanded_diff": "Pixels where final engine output != original source outside union[warp affected_blob, hole mask, fill affected_blob/vacated-fill mask]. Must be 0.",
+      "hole_mae_vs_plate_interpretation": "Clean plate contains no character; inside the warp hole the plate shows background. hole_MAE_vs_plate therefore measures deviation of the (should-be-arm-extended) hole pixels from background plate, not arm texture correctness. Reported exactly as specified.",
+      "vacated_mae_vs_plate": "Output vs clean plate inside vacated mask (should match background).",
+      "verdict_thresholds": "unsupported: exception, outside!=0, missing endpoint, or endpoint error >40px. limited: degraded flag (holes), endpoint error 15-40px, or warp-only shorten/move leaving vacated region unfilled. supported: completed, outside=0, endpoint error <=15px, not degraded.",
+      "summary_scope": "Summary counts S1-S9 plus PHOTO (skipped under extend); S10 determinism rerun excluded from op counts.",
+      "photo_case": "Viewed directly: man with both arms crossed over torso. No GT mask in light env (grounding-sam needs generative extra); predictions not used as GT -> skipped_no_gt_mask."
+    }
+  },
+  "cases": [
+    {
+      "id": "S1",
+      "description": "Extend B7 right arm x1.30, warp only",
+      "op_type": "extend",
+      "variant": "warp_only",
+      "scene": "B7",
+      "category": "render3d",
+      "arm_label": "arm_right",
+      "arm_part_id": "arm_right",
+      "occluded_by": [],
+      "visible_fraction": null,
+      "derivation": {
+        "anchor": [
+          296.9006137055545,
+          294.11554686620394
+        ],
+        "tip": [
+          440.0,
+          296.0
+        ],
+        "proximal_extreme": [
+          281.0,
+          294.0
+        ],
+        "axis": [
+          0.9999735977235895,
+          0.007266626159422648
+        ],
+        "torso_centroid": [
+          199.96606344659983,
+          349.5149937074166
+        ],
+        "arm_centroid": [
+          356.9003056665883,
+          293.1192099694333
+        ],
+        "proj_range_px": 159.0103352903696,
+        "mask_components": 1,
+        "mask_px": 4253
+      },
+      "arm_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 4253,
+        "keep_threshold_px": 850.6,
+        "raw_px": 4253,
+        "cleaned_px": 4253
+      },
+      "torso_mask_cleaning": {
+        "components_total": 91,
+        "components_kept": 1,
+        "largest_component_px": 23043,
+        "keep_threshold_px": 4608.6,
+        "raw_px": 23215,
+        "cleaned_px": 23043
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        482.9298158883337,
+        296.5653359401388
+      ],
+      "scale_requested": 1.3,
+      "scale_actual_anchor_tip": 1.3,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.189,
+          "degraded": true
+        }
+      ],
+      "degraded": [
+        true
+      ],
+      "hole_px": 212,
+      "vacated_px": null,
+      "vacated_definition": null,
+      "endpoint_error_px": 2.146,
+      "endpoint_error_warp_stage_px": 2.146,
+      "achieved_tip": [
+        485.0,
+        296.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 8.2987,
+      "hole_PSNR_vs_plate": 26.025,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": null,
+      "clean_plate": "validation/data/programmatic/B7/clean_plate.png",
+      "wall_s_total": 0.385,
+      "verdict": "limited",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "visuals": {
+        "after": "validation/results/structural/S1_after.png",
+        "diff": "validation/results/structural/S1_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 237746,
+        "diff_bytes": 81506
+      },
+      "output_sha256": "e36a112664122c584f462c657a7c066c02c6032c8b739b84bed11dcd50b0e2e0",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ]
+    },
+    {
+      "id": "S2",
+      "description": "Extend B7 right arm x1.30, warp + LaMa fill over warp hole (uncertainty) mask",
+      "op_type": "extend",
+      "variant": "warp+fill_lama_hole",
+      "scene": "B7",
+      "category": "render3d",
+      "arm_label": "arm_right",
+      "arm_part_id": "arm_right",
+      "occluded_by": [],
+      "visible_fraction": null,
+      "derivation": {
+        "anchor": [
+          296.9006137055545,
+          294.11554686620394
+        ],
+        "tip": [
+          440.0,
+          296.0
+        ],
+        "proximal_extreme": [
+          281.0,
+          294.0
+        ],
+        "axis": [
+          0.9999735977235895,
+          0.007266626159422648
+        ],
+        "torso_centroid": [
+          199.96606344659983,
+          349.5149937074166
+        ],
+        "arm_centroid": [
+          356.9003056665883,
+          293.1192099694333
+        ],
+        "proj_range_px": 159.0103352903696,
+        "mask_components": 1,
+        "mask_px": 4253
+      },
+      "arm_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 4253,
+        "keep_threshold_px": 850.6,
+        "raw_px": 4253,
+        "cleaned_px": 4253
+      },
+      "torso_mask_cleaning": {
+        "components_total": 91,
+        "components_kept": 1,
+        "largest_component_px": 23043,
+        "keep_threshold_px": 4608.6,
+        "raw_px": 23215,
+        "cleaned_px": 23043
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        482.9298158883337,
+        296.5653359401388
+      ],
+      "scale_requested": 1.3,
+      "scale_actual_anchor_tip": 1.3,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp",
+        "lama-onnx"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.164,
+          "degraded": true
+        },
+        {
+          "stage": "fill_lama_hole",
+          "provider": "lama-onnx",
+          "wall_s": 7.704,
+          "degraded": false
+        }
+      ],
+      "degraded": [
+        true,
+        false
+      ],
+      "hole_px": 212,
+      "vacated_px": null,
+      "vacated_definition": null,
+      "endpoint_error_px": 2.146,
+      "endpoint_error_warp_stage_px": 2.146,
+      "achieved_tip": [
+        485.0,
+        296.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 8.4638,
+      "hole_PSNR_vs_plate": 26.164,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": null,
+      "clean_plate": "validation/data/programmatic/B7/clean_plate.png",
+      "wall_s_total": 7.994,
+      "verdict": "limited",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "visuals": {
+        "after": "validation/results/structural/S2_after.png",
+        "diff": "validation/results/structural/S2_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 237738,
+        "diff_bytes": 81533
+      },
+      "output_sha256": "343fcfceb63601c7c1d3cd0eecdb6bb0161161e4bd852b39c9e819a3a805e7cb",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ]
+    },
+    {
+      "id": "S3",
+      "description": "Shorten B8 left arm x0.75, warp only (measure vacated region vs clean plate)",
+      "op_type": "shorten",
+      "variant": "warp_only",
+      "scene": "B8",
+      "category": "render3d",
+      "arm_label": "arm_left",
+      "arm_part_id": "arm_left",
+      "occluded_by": [],
+      "visible_fraction": null,
+      "derivation": {
+        "anchor": [
+          196.03061359510187,
+          256.4122646665699
+        ],
+        "tip": [
+          53.0,
+          287.0
+        ],
+        "proximal_extreme": [
+          212.0,
+          256.0
+        ],
+        "axis": [
+          -0.9996669351815648,
+          0.025807338194733964
+        ],
+        "torso_centroid": [
+          302.94997471874603,
+          348.77632410567566
+        ],
+        "arm_centroid": [
+          132.90656676950198,
+          282.1828999559277
+        ],
+        "proj_range_px": 159.74707017790556,
+        "mask_components": 1,
+        "mask_px": 4538
+      },
+      "arm_mask_cleaning": {
+        "components_total": 263,
+        "components_kept": 1,
+        "largest_component_px": 4538,
+        "keep_threshold_px": 907.6,
+        "raw_px": 5325,
+        "cleaned_px": 4538
+      },
+      "torso_mask_cleaning": {
+        "components_total": 176,
+        "components_kept": 1,
+        "largest_component_px": 31644,
+        "keep_threshold_px": 6328.8,
+        "raw_px": 32007,
+        "cleaned_px": 31644
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        88.75765339877546,
+        279.35306616664246
+      ],
+      "scale_requested": 0.75,
+      "scale_actual_anchor_tip": 0.75,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.152,
+          "degraded": true
+        }
+      ],
+      "degraded": [
+        true
+      ],
+      "hole_px": 140,
+      "vacated_px": 1026,
+      "vacated_definition": "arm_mask pixels with axial projection (along anchor->tip unit axis) > (target_tip-anchor) projection",
+      "endpoint_error_px": 0.836,
+      "endpoint_error_warp_stage_px": 0.836,
+      "achieved_tip": [
+        88.0,
+        279.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 15.519,
+      "hole_PSNR_vs_plate": 20.355,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": 1.5006,
+      "clean_plate": "validation/data/programmatic/B8/clean_plate.png",
+      "wall_s_total": 0.263,
+      "verdict": "limited",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "vacated_metric_note": null,
+      "visuals": {
+        "after": "validation/results/structural/S3_after.png",
+        "diff": "validation/results/structural/S3_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 243844,
+        "diff_bytes": 92506
+      },
+      "output_sha256": "53f5178e9bc0e40a656a709c0c1108ffc7c3d41f9ed6ad31ad52b44b6e6768d6",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ]
+    },
+    {
+      "id": "S4",
+      "description": "Shorten B8 left arm x0.75 + LaMa fill of vacated region",
+      "op_type": "shorten",
+      "variant": "warp+fill_lama_vacated",
+      "scene": "B8",
+      "category": "render3d",
+      "arm_label": "arm_left",
+      "arm_part_id": "arm_left",
+      "occluded_by": [],
+      "visible_fraction": null,
+      "derivation": {
+        "anchor": [
+          196.03061359510187,
+          256.4122646665699
+        ],
+        "tip": [
+          53.0,
+          287.0
+        ],
+        "proximal_extreme": [
+          212.0,
+          256.0
+        ],
+        "axis": [
+          -0.9996669351815648,
+          0.025807338194733964
+        ],
+        "torso_centroid": [
+          302.94997471874603,
+          348.77632410567566
+        ],
+        "arm_centroid": [
+          132.90656676950198,
+          282.1828999559277
+        ],
+        "proj_range_px": 159.74707017790556,
+        "mask_components": 1,
+        "mask_px": 4538
+      },
+      "arm_mask_cleaning": {
+        "components_total": 263,
+        "components_kept": 1,
+        "largest_component_px": 4538,
+        "keep_threshold_px": 907.6,
+        "raw_px": 5325,
+        "cleaned_px": 4538
+      },
+      "torso_mask_cleaning": {
+        "components_total": 176,
+        "components_kept": 1,
+        "largest_component_px": 31644,
+        "keep_threshold_px": 6328.8,
+        "raw_px": 32007,
+        "cleaned_px": 31644
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        88.75765339877546,
+        279.35306616664246
+      ],
+      "scale_requested": 0.75,
+      "scale_actual_anchor_tip": 0.75,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp",
+        "lama-onnx"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.152,
+          "degraded": true
+        },
+        {
+          "stage": "fill_lama_vacated",
+          "provider": "lama-onnx",
+          "wall_s": 7.68,
+          "degraded": false
+        }
+      ],
+      "degraded": [
+        true,
+        false
+      ],
+      "hole_px": 140,
+      "vacated_px": 1026,
+      "vacated_definition": "arm_mask pixels with axial projection (along anchor->tip unit axis) > (target_tip-anchor) projection",
+      "endpoint_error_px": 0.836,
+      "endpoint_error_warp_stage_px": 0.836,
+      "achieved_tip": [
+        88.0,
+        279.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 15.3667,
+      "hole_PSNR_vs_plate": 20.476,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": 6.7969,
+      "clean_plate": "validation/data/programmatic/B8/clean_plate.png",
+      "wall_s_total": 7.966,
+      "verdict": "limited",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "vacated_metric_note": null,
+      "visuals": {
+        "after": "validation/results/structural/S4_after.png",
+        "diff": "validation/results/structural/S4_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 244092,
+        "diff_bytes": 92798
+      },
+      "output_sha256": "c9df4a577a601d68c8a3b5d94923b90bdfdb78010129f612d462cb84d32e3b8f",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ]
+    },
+    {
+      "id": "S5",
+      "description": "Extend B2 raised/bent right arm x1.25, warp only",
+      "op_type": "extend",
+      "variant": "warp_only",
+      "scene": "B2",
+      "category": "render3d",
+      "arm_label": "arm_right",
+      "arm_part_id": "arm_right",
+      "occluded_by": [],
+      "visible_fraction": null,
+      "derivation": {
+        "anchor": [
+          377.5119497806327,
+          241.42539232109496
+        ],
+        "tip": [
+          388.0,
+          74.0
+        ],
+        "proximal_extreme": [
+          376.0,
+          260.0
+        ],
+        "axis": [
+          0.0811304150145376,
+          -0.9967034944052163
+        ],
+        "torso_centroid": [
+          255.37990472287674,
+          329.701336953181
+        ],
+        "arm_centroid": [
+          394.9253912574204,
+          167.8811386940097
+        ],
+        "proj_range_px": 186.36041493954468,
+        "mask_components": 1,
+        "mask_px": 7412
+      },
+      "arm_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 7412,
+        "keep_threshold_px": 1482.4,
+        "raw_px": 7412,
+        "cleaned_px": 7412
+      },
+      "torso_mask_cleaning": {
+        "components_total": 152,
+        "components_kept": 1,
+        "largest_component_px": 39044,
+        "keep_threshold_px": 7808.8,
+        "raw_px": 39286,
+        "cleaned_px": 39044
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        390.62201255484183,
+        32.14365191972627
+      ],
+      "scale_requested": 1.25,
+      "scale_actual_anchor_tip": 1.25,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.163,
+          "degraded": true
+        }
+      ],
+      "degraded": [
+        true
+      ],
+      "hole_px": 343,
+      "vacated_px": null,
+      "vacated_definition": null,
+      "endpoint_error_px": 2.232,
+      "endpoint_error_warp_stage_px": 2.232,
+      "achieved_tip": [
+        390.0,
+        30.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 10.8737,
+      "hole_PSNR_vs_plate": 21.933,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": null,
+      "clean_plate": "validation/data/programmatic/B2/clean_plate.png",
+      "wall_s_total": 0.294,
+      "verdict": "limited",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "visuals": {
+        "after": "validation/results/structural/S5_after.png",
+        "diff": "validation/results/structural/S5_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 254992,
+        "diff_bytes": 115499
+      },
+      "output_sha256": "41b315853b2128fb0c65a14da8a6ccca21483e574bab9fdbba86bceb99ac3547",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ]
+    },
+    {
+      "id": "S6",
+      "description": "Extend B3 occluded left arm (behind box prop) x1.25, warp only",
+      "op_type": "extend",
+      "variant": "warp_only",
+      "scene": "B3",
+      "category": "render3d",
+      "arm_label": "arm_left",
+      "arm_part_id": "arm_left",
+      "occluded_by": [
+        "upper_clothing",
+        "prop"
+      ],
+      "visible_fraction": 0.1909,
+      "derivation": {
+        "anchor": [
+          135.0506309982143,
+          284.1884751661781
+        ],
+        "tip": [
+          180.0,
+          484.0
+        ],
+        "proximal_extreme": [
+          130.0,
+          262.0
+        ],
+        "axis": [
+          0.2219468438141495,
+          0.9750587667012371
+        ],
+        "torso_centroid": [
+          255.8698609657647,
+          257.7879354163552
+        ],
+        "arm_centroid": [
+          148.5207729468599,
+          370.5990338164251
+        ],
+        "proj_range_px": 227.56038839838214,
+        "mask_components": 3,
+        "mask_px": 1035
+      },
+      "arm_mask_cleaning": {
+        "components_total": 223,
+        "components_kept": 3,
+        "largest_component_px": 471,
+        "keep_threshold_px": 94.2,
+        "raw_px": 1846,
+        "cleaned_px": 1035
+      },
+      "torso_mask_cleaning": {
+        "components_total": 128,
+        "components_kept": 1,
+        "largest_component_px": 13378,
+        "keep_threshold_px": 2675.6000000000004,
+        "raw_px": 13829,
+        "cleaned_px": 13378
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        191.23734225044643,
+        533.9528812084554
+      ],
+      "scale_requested": 1.25,
+      "scale_actual_anchor_tip": 1.25,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.138,
+          "degraded": true
+        }
+      ],
+      "degraded": [
+        true
+      ],
+      "hole_px": 159,
+      "vacated_px": null,
+      "vacated_definition": null,
+      "endpoint_error_px": 5.526,
+      "endpoint_error_warp_stage_px": 5.526,
+      "achieved_tip": [
+        195.0,
+        538.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 19.6478,
+      "hole_PSNR_vs_plate": 19.2,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": null,
+      "clean_plate": "validation/data/programmatic/B3/clean_plate.png",
+      "wall_s_total": 0.239,
+      "verdict": "limited",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "visuals": {
+        "after": "validation/results/structural/S6_after.png",
+        "diff": "validation/results/structural/S6_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 261979,
+        "diff_bytes": 137756
+      },
+      "output_sha256": "85e129366d8920b7bf5603f9ddb0e468e98e16532e5c4049a2a7d0a1675edfe8",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ]
+    },
+    {
+      "id": "S7",
+      "description": "Extend P4 pixel-art right arm x1.30, warp only (nearest path)",
+      "op_type": "extend",
+      "variant": "warp_only",
+      "scene": "P4",
+      "category": "pixel_art",
+      "arm_label": "arm_right",
+      "arm_part_id": "arm_right",
+      "occluded_by": [
+        "upper_clothing"
+      ],
+      "visible_fraction": 0.8848,
+      "derivation": {
+        "anchor": [
+          353.6641413877538,
+          318.2695935660329
+        ],
+        "tip": [
+          511.0,
+          272.0
+        ],
+        "proximal_extreme": [
+          336.0,
+          319.0
+        ],
+        "axis": [
+          0.999146197071536,
+          -0.04131436647810988
+        ],
+        "torso_centroid": [
+          267.8241252302026,
+          341.04696132596683
+        ],
+        "arm_centroid": [
+          424.97945205479454,
+          295.33561643835617
+        ],
+        "proj_range_px": 176.79235971198995,
+        "mask_components": 1,
+        "mask_px": 9344
+      },
+      "arm_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 9344,
+        "keep_threshold_px": 1868.8000000000002,
+        "raw_px": 9344,
+        "cleaned_px": 9344
+      },
+      "torso_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 34752,
+        "keep_threshold_px": 6950.400000000001,
+        "raw_px": 34752,
+        "cleaned_px": 34752
+      },
+      "target_out_of_bounds": true,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        558.2007575836739,
+        258.11912193019015
+      ],
+      "scale_requested": 1.3,
+      "scale_actual_anchor_tip": 1.3,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.121,
+          "degraded": false
+        }
+      ],
+      "degraded": [
+        false
+      ],
+      "hole_px": 0,
+      "vacated_px": null,
+      "vacated_definition": null,
+      "endpoint_error_px": 47.289,
+      "endpoint_error_warp_stage_px": 47.289,
+      "achieved_tip": [
+        511.0,
+        261.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": null,
+      "hole_PSNR_vs_plate": null,
+      "hole_metric_note": "empty_mask",
+      "vacated_MAE_vs_plate": null,
+      "clean_plate": "validation/data/programmatic/P4/clean_plate.png",
+      "wall_s_total": 0.23,
+      "verdict": "unsupported",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "visuals": {
+        "after": "validation/results/structural/S7_after.png",
+        "diff": "validation/results/structural/S7_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 4192,
+        "diff_bytes": 3770
+      },
+      "output_sha256": "61dd70fd79ad20fe092fb6b1f5d7bca2f4b98c6478a9a83a64be19ebd8970ee9",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ]
+    },
+    {
+      "id": "S8",
+      "description": "Extend F1 flat right arm x1.30, warp only",
+      "op_type": "extend",
+      "variant": "warp_only",
+      "scene": "F1",
+      "category": "illustration_flat",
+      "arm_label": "arm_right",
+      "arm_part_id": "arm_right",
+      "occluded_by": [
+        "upper_clothing"
+      ],
+      "visible_fraction": 0.696,
+      "derivation": {
+        "anchor": [
+          399.31182142251635,
+          386.1847849440917
+        ],
+        "tip": [
+          418.0,
+          676.0
+        ],
+        "proximal_extreme": [
+          397.0,
+          354.0
+        ],
+        "axis": [
+          0.07164504868608217,
+          0.9974301915416282
+        ],
+        "torso_centroid": [
+          318.51590516176833,
+          467.01563348975054
+        ],
+        "arm_centroid": [
+          407.77865687105583,
+          537.4759348215126
+        ],
+        "proj_range_px": 322.6770676988119,
+        "mask_components": 1,
+        "mask_px": 10617
+      },
+      "arm_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 10617,
+        "keep_threshold_px": 2123.4,
+        "raw_px": 10617,
+        "cleaned_px": 10617
+      },
+      "torso_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 40490,
+        "keep_threshold_px": 8098.0,
+        "raw_px": 40490,
+        "cleaned_px": 40490
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        960,
+        640
+      ],
+      "target_tip": [
+        423.6064535732451,
+        762.9445645167725
+      ],
+      "scale_requested": 1.3,
+      "scale_actual_anchor_tip": 1.3,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.214,
+          "degraded": true
+        }
+      ],
+      "degraded": [
+        true
+      ],
+      "hole_px": 420,
+      "vacated_px": null,
+      "vacated_definition": null,
+      "endpoint_error_px": 2.093,
+      "endpoint_error_warp_stage_px": 2.093,
+      "achieved_tip": [
+        424.0,
+        765.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 32.4111,
+      "hole_PSNR_vs_plate": 13.528,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": null,
+      "clean_plate": "validation/data/programmatic/F1/clean_plate.png",
+      "wall_s_total": 0.38,
+      "verdict": "limited",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "visuals": {
+        "after": "validation/results/structural/S8_after.png",
+        "diff": "validation/results/structural/S8_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 10544,
+        "diff_bytes": 8951
+      },
+      "output_sha256": "a7d2138aca73fc1a97911efbcd3d8faf8223e119a94ac6b3774e90cc34e77555",
+      "output_array_shape": [
+        960,
+        640,
+        3
+      ]
+    },
+    {
+      "id": "S9",
+      "description": "Move test B1 hangs-down right arm: target_tip displaced perpendicular 40px and axially +15% of anchor->tip length, warp, then LaMa-fill vacated original-arm region",
+      "op_type": "move",
+      "variant": "warp+fill_lama_vacated",
+      "scene": "B1",
+      "category": "render3d",
+      "arm_label": "arm_right",
+      "arm_part_id": "arm_right",
+      "occluded_by": [],
+      "visible_fraction": null,
+      "derivation": {
+        "anchor": [
+          381.1167758282322,
+          295.7265100116109
+        ],
+        "tip": [
+          384.0,
+          475.0
+        ],
+        "proximal_extreme": [
+          379.0,
+          276.0
+        ],
+        "axis": [
+          0.10669363963590284,
+          0.9942919426713888
+        ],
+        "torso_centroid": [
+          255.94900007254614,
+          339.23398544241047
+        ],
+        "arm_centroid": [
+          373.8946903956464,
+          374.3996175908222
+        ],
+        "proj_range_px": 198.3975647897859,
+        "mask_components": 1,
+        "mask_px": 6799
+      },
+      "arm_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 6799,
+        "keep_threshold_px": 1359.8000000000002,
+        "raw_px": 6799,
+        "cleaned_px": 6799
+      },
+      "torso_mask_cleaning": {
+        "components_total": 80,
+        "components_kept": 1,
+        "largest_component_px": 41353,
+        "keep_threshold_px": 8270.6,
+        "raw_px": 41747,
+        "cleaned_px": 41353
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        344.4376557676458,
+        502.53425331675345
+      ],
+      "scale_requested": null,
+      "scale_actual_anchor_tip": 1.1714,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp",
+        "lama-onnx"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.166,
+          "degraded": true
+        },
+        {
+          "stage": "fill_lama_vacated",
+          "provider": "lama-onnx",
+          "wall_s": 6.617,
+          "degraded": false
+        }
+      ],
+      "degraded": [
+        true,
+        false
+      ],
+      "hole_px": 294,
+      "vacated_px": 3089,
+      "vacated_definition": "original arm mask minus destination footprint of the moved (rotated+scaled) mask",
+      "endpoint_error_px": 3.737,
+      "endpoint_error_warp_stage_px": 3.737,
+      "achieved_tip": [
+        341.0,
+        504.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 19.051,
+      "hole_PSNR_vs_plate": 17.613,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": 27.4854,
+      "clean_plate": "validation/data/programmatic/B1/clean_plate.png",
+      "wall_s_total": 6.97,
+      "verdict": "limited",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "vacated_metric_note": null,
+      "visuals": {
+        "after": "validation/results/structural/S9_after.png",
+        "diff": "validation/results/structural/S9_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 262868,
+        "diff_bytes": 125633
+      },
+      "output_sha256": "9b9b479c9d3031da5c83de8271768dab86090e6ea984e238cbf17dda4e0b55a1",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ]
+    },
+    {
+      "id": "S10",
+      "description": "Determinism rerun of S1 (B7 arm_right x1.30 warp only) in fresh project",
+      "op_type": "extend",
+      "variant": "warp_only",
+      "scene": "B7",
+      "category": "render3d",
+      "arm_label": "arm_right",
+      "arm_part_id": "arm_right",
+      "occluded_by": [],
+      "visible_fraction": null,
+      "derivation": {
+        "anchor": [
+          296.9006137055545,
+          294.11554686620394
+        ],
+        "tip": [
+          440.0,
+          296.0
+        ],
+        "proximal_extreme": [
+          281.0,
+          294.0
+        ],
+        "axis": [
+          0.9999735977235895,
+          0.007266626159422648
+        ],
+        "torso_centroid": [
+          199.96606344659983,
+          349.5149937074166
+        ],
+        "arm_centroid": [
+          356.9003056665883,
+          293.1192099694333
+        ],
+        "proj_range_px": 159.0103352903696,
+        "mask_components": 1,
+        "mask_px": 4253
+      },
+      "arm_mask_cleaning": {
+        "components_total": 1,
+        "components_kept": 1,
+        "largest_component_px": 4253,
+        "keep_threshold_px": 850.6,
+        "raw_px": 4253,
+        "cleaned_px": 4253
+      },
+      "torso_mask_cleaning": {
+        "components_total": 91,
+        "components_kept": 1,
+        "largest_component_px": 23043,
+        "keep_threshold_px": 4608.6,
+        "raw_px": 23215,
+        "cleaned_px": 23043
+      },
+      "target_out_of_bounds": false,
+      "image_shape_hw": [
+        768,
+        512
+      ],
+      "target_tip": [
+        482.9298158883337,
+        296.5653359401388
+      ],
+      "scale_requested": 1.3,
+      "scale_actual_anchor_tip": 1.3,
+      "status": "completed",
+      "error": null,
+      "providers_used": [
+        "core-warp"
+      ],
+      "stages": [
+        {
+          "stage": "warp",
+          "provider": "core-warp",
+          "wall_s": 0.132,
+          "degraded": true
+        }
+      ],
+      "degraded": [
+        true
+      ],
+      "hole_px": 212,
+      "vacated_px": null,
+      "vacated_definition": null,
+      "endpoint_error_px": 2.146,
+      "endpoint_error_warp_stage_px": 2.146,
+      "achieved_tip": [
+        485.0,
+        296.0
+      ],
+      "outside_expanded_diff_px": 0,
+      "outside_expanded_diff_max": 0,
+      "hole_MAE_vs_plate": 8.2987,
+      "hole_PSNR_vs_plate": 26.025,
+      "hole_metric_note": null,
+      "vacated_MAE_vs_plate": null,
+      "clean_plate": "validation/data/programmatic/B7/clean_plate.png",
+      "wall_s_total": 0.236,
+      "verdict": "determinism_check",
+      "endpoint_method": "farthest diff pixel along target axis from anchor within ROI (bbox of arm|footprint dilated 80px); shortened cases restricted to destination footprint",
+      "visuals": {
+        "after": "validation/results/structural/S10_after.png",
+        "diff": "validation/results/structural/S10_diff.png",
+        "diff_reference": "clean_plate",
+        "diff_amplification": 4,
+        "after_bytes": 237746,
+        "diff_bytes": 81506
+      },
+      "output_sha256": "e36a112664122c584f462c657a7c066c02c6032c8b739b84bed11dcd50b0e2e0",
+      "output_array_shape": [
+        768,
+        512,
+        3
+      ],
+      "rerun_of": "S1",
+      "sha256_match_s1": true
+    },
+    {
+      "id": "PHOTO",
+      "description": "Extend visible arm on /tmp/opencode/e1samples/photo_man.jpg",
+      "op_type": "extend",
+      "variant": "warp_only",
+      "scene": "photo_man (external sample)",
+      "status": "skipped_no_gt_mask",
+      "reason": "No trustworthy GT arm mask available in the light (.venv) environment: grounding-sam segmentation needs the generative extra owned by a parallel lane, and segmentation predictions must not be used as GT. Additionally the photo shows both arms crossed over the torso (viewed directly), so no free extended arm is visible to extend axially.",
+      "photo_exists": true,
+      "photo_path": "/tmp/opencode/e1samples/photo_man.jpg",
+      "photo_shape_bgr": [
+        2507,
+        1280,
+        3
+      ],
+      "verdict": "skipped"
+    }
+  ],
+  "summary": {
+    "extend": {
+      "supported": 0,
+      "limited": 5,
+      "unsupported": 1,
+      "skipped": 1,
+      "failed": 0
+    },
+    "shorten": {
+      "supported": 0,
+      "limited": 2,
+      "unsupported": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "move": {
+      "supported": 0,
+      "limited": 1,
+      "unsupported": 0,
+      "skipped": 0,
+      "failed": 0
+    }
+  }
+}
