@@ -98,6 +98,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("project_dir")
     p.add_argument("masks_json")
 
+    p = sub.add_parser("analyse")
+    p.add_argument("project_dir")
+    p.add_argument("--labels", required=True,
+                   help='comma-separated labels, e.g. hair,face,"upper clothing"')
+    p.add_argument("--provider", dest="provider_id", default="grounding-sam")
+    p.add_argument("--threshold", type=float, default=0.25)
+
     p = sub.add_parser("inspect")
     p.add_argument("project_dir")
 
@@ -201,6 +208,22 @@ def _dispatch(args) -> int:
             "character_id": r.character_id, "bbox": r.bbox,
             "mask_blob": r.mask_blob,
         } for r in regions])
+        return 0
+
+    if cmd == "analyse":
+        labels = [p.strip() for p in args.labels.split(",") if p.strip()]
+        engine = Engine(project_dir)
+        result = engine.analyse(labels, provider_id=args.provider_id,
+                                threshold=args.threshold)
+        _print({
+            "regions_created": [{
+                "id": r.id, "label": r.label,
+                "confidence": r.confidence.model_dump(mode="json"),
+                "bbox": r.bbox,
+            } for r in result["regions"]],
+            "provider": result["provider"],
+            "warnings": result["warnings"],
+        })
         return 0
 
     if cmd == "recolour":

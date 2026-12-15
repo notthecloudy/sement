@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from .providers.base import ProviderInfo
 from .providers.classical import ClassicalTeleaProvider
+from .providers.grounding_sam import GroundingSamProvider, grounding_sam_provider_info
 from .providers.lama import LamaOnnxProvider, lama_provider_info
 from .providers.manual import ManualProvider
 from .providers.sd_inpaint import SdInpaintProvider, sd_provider_info
@@ -28,11 +29,6 @@ PROVIDERS: list[ProviderInfo] = [
     ProviderInfo(id="core-warp", kind="warp", version="1", licence_spdx="Apache-2.0",
                  vram_estimate_mb=0, status="available", reason=None),
     ProviderInfo(
-        id="grounding-sam", kind="segment", version="0", licence_spdx="Apache-2.0",
-        vram_estimate_mb=0, status="missing_weights",
-        reason="weights not installed; ML segmenters are out of scope for the deterministic core",
-    ),
-    ProviderInfo(
         id="sd2-inpaint", kind="inpaint", version="0", licence_spdx="OpenRAIL-M",
         vram_estimate_mb=0, status="missing_weights",
         reason="weights not installed; ML inpainters are out of scope for the deterministic core",
@@ -41,6 +37,7 @@ PROVIDERS: list[ProviderInfo] = [
     # (env SEMENT_LAMA_MODEL / SEMENT_SD_INPAINT_MODEL may change after import).
     lama_provider_info(),
     sd_provider_info(),
+    grounding_sam_provider_info(),
 ]
 
 
@@ -50,6 +47,8 @@ def get_provider_info(provider_id: str) -> ProviderInfo | None:
         return lama_provider_info()
     if provider_id == "sd-inpaint":
         return sd_provider_info()
+    if provider_id == "grounding-sam":
+        return grounding_sam_provider_info()
     for p in PROVIDERS:
         if p.id == provider_id:
             return p
@@ -63,7 +62,8 @@ def is_available(provider_id: str) -> bool:
 
 def capabilities() -> list[ProviderInfo]:
     """Availability snapshot. Pure/local: downloads nothing, loads no models."""
-    fresh = {"lama-onnx": lama_provider_info, "sd-inpaint": sd_provider_info}
+    fresh = {"lama-onnx": lama_provider_info, "sd-inpaint": sd_provider_info,
+             "grounding-sam": grounding_sam_provider_info}
     return [fresh[p.id]() if p.id in fresh else p for p in PROVIDERS]
 
 
@@ -85,6 +85,8 @@ def get_provider(provider_id: str):
         return LamaOnnxProvider()
     if provider_id == "sd-inpaint":
         return SdInpaintProvider()
+    if provider_id == "grounding-sam":
+        return GroundingSamProvider()
     return None  # core-color/core-warp are engine-internal deterministic ops
 
 

@@ -17,19 +17,22 @@ from .ops.color import recolour
 from .ops.inpaint_classical import inpaint_classical
 from .ops.warp import destination_footprint, warp_stretch
 from .providers.manual import ManualProvider
-from .registry import PROVIDER_ALIASES, get_provider, get_provider_info, is_available
+from .registry import PROVIDER_ALIASES, canonical_provider_id, get_provider, get_provider_info, is_available
 from .schema import (
     AmbiguousError,
     Appearance,
     Character,
+    Confidence,
     InvalidRegionError,
     LowConfidenceError,
     NoTargetError,
     ProjectManifest,
+    Provenance,
     ProviderFailedError,
     ProviderMissingError,
     Region,
     StalePlanError,
+    is_custom_label,
 )
 from .store import CASStore, init_project, load_project, save_project
 
@@ -315,6 +318,157 @@ class Engine:
         return regions
 
     import_masks_json = import_masks
+
+    # --- ML analysis (segment provider -> regions) ---
+    def analyse(self, labels=None, provider_id=None, threshold=0.25,
+                provider=None, **kwargs):
+        """Run a segment provider on the head image; replace regions with result.
+
+        Single-figure assumption: all new regions attach to the first
+        character (created if none). Previous regions are snapshotted in the
+        analyses record, so replacing them stays recoverable via CAS blobs.
+        Raises ProviderMissingError before any writes when unavailable.
+        """
+        if labels is None:
+            labels = kwargs.get("prompts") or kwargs.get("prompt")
+        if isinstance(labels, str):
+            labels = [p.strip() for p in labels.split(",")]
+        label_list = [str(x).strip() for x in (labels or []) if str(x).strip()]
+        if not label_list:
+            raise ValueError("analyse requires at least one label")
+
+        pid = provider_id or kwargs.get("provider") or "grounding-sam"
+        if provider is not None:
+            pid = str(getattr(getattr(provider, "info", None), "id", None) or pid)
+        pid = canonical_provider_id(str(pid))
+        if provider is None:
+            info = get_provider_info(pid)
+            if info is None or info.status != "available" or info.kind != "segment":
+                reason = info.reason if info else "unknown provider"
+                raise ProviderMissingError(f"provider {pid!r} unavailable: {reason}")
+            provider = get_provider(pid)
+            if provider is None:
+                raise ProviderMissingError(f"provider {pid!r} unavailable: {reason}")
+
+        image = self.current_array()
+        items = provider.segment(image, label_list, threshold=float(threshold))
+        if items is None:
+            items = []
+
+        existing_char = self.manifest.characters[0] if self.manifest.characters else None
+        char_id = existing_char.id if existing_char else f"character-{uuid.uuid4().hex[:12]}"
+
+        regions: list[Region] = []
+        used: set[str] = set()
+        for i, item in enumerate(items):
+            if isinstance(item, Region):
+                region = item
+                if region.mask_blob and self.store.exists(region.mask_blob):
+                    try:
+                        mask = self.region_mask(region, image.shape[:2])
+                        if mask.any():
+                            region.appearance = Appearance(
+                                **compute_appearance(image, mask.astype(np.uint8) * 255))
+                    except Exception:
+                        pass
+            elif hasattr(item, "mask_bytes") and hasattr(item, "label"):
+                mask_u8 = np.asarray(item.mask)
+                if mask_u8.ndim == 3:
+                    mask_u8 = mask_u8[:, :, 0]
+                if not (mask_u8 > 0).any():
+                    continue
+                blob = self.store.put_bytes(bytes(item.mask_bytes))
+                bbox = [int(v) for v in (item.bbox or [])]
+                if len(bbox) != 4:
+                    ys, xs = np.where(mask_u8 > 0)
+                    bbox = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+                prov = getattr(item, "provenance", None) or Provenance(
+                    source="model", provider_id=pid, provider_version="1",
+                    params_hash=hashlib.sha256(bytes(item.mask_bytes)).hexdigest(),
+                )
+                region = Region(
+                    id=getattr(item, "region_id", None) or f"region-{i + 1}",
+                    character_id=char_id,
+                    label=str(item.label),
+                    custom=is_custom_label(str(item.label)),
+                    mask_blob=blob,
+                    bbox=bbox,
+                    depth_rank=0,
+                    visible=True,
+                    occluded_by=[],
+                    confidence=getattr(item, "confidence", None) or Confidence(),
+                    appearance=Appearance(**compute_appearance(image, mask_u8)),
+                    stale=False,
+                    provenance=prov,
+                )
+            else:
+                continue
+            region.character_id = char_id
+            region.stale = False
+            rid = region.id
+            if rid in used:
+                suffix = 1
+                while f"{rid}-{suffix}" in used:
+                    suffix += 1
+                rid = f"{rid}-{suffix}"
+                region.id = rid
+            used.add(rid)
+            regions.append(region)
+
+        warnings: list[str] = []
+        created_labels = {r.label for r in regions}
+        for lab in label_list:
+            if lab not in created_labels and lab.rstrip(".") not in created_labels:
+                warnings.append(
+                    f"label {lab!r} produced no region (below threshold or empty mask)")
+        if regions:
+            warnings.append(
+                "single-figure assumption: all regions attached to the first character")
+
+        union_bbox: list[int] = []
+        if regions:
+            union_bbox = [
+                min(r.bbox[0] for r in regions if r.bbox),
+                min(r.bbox[1] for r in regions if r.bbox),
+                max(r.bbox[2] for r in regions if r.bbox),
+                max(r.bbox[3] for r in regions if r.bbox),
+            ] if all(r.bbox for r in regions) else list(regions[0].bbox)
+
+        previous = self.manifest.regions
+        if existing_char is not None:
+            if union_bbox:
+                existing_char.bbox = union_bbox
+        elif regions:
+            self.manifest.characters.append(
+                Character(id=char_id, label="character", bbox=union_bbox))
+            existing_char = self.manifest.characters[-1]
+
+        record = {
+            "provider_id": pid,
+            "labels": label_list,
+            "region_ids": [r.id for r in regions],
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "threshold": float(threshold),
+            "character_id": char_id if regions else None,
+            "regions": [r.model_dump(by_alias=True, mode="json") for r in regions],
+            "replaced_regions": [r.model_dump(by_alias=True, mode="json") for r in previous],
+            "warnings": warnings,
+        }
+        self.manifest.regions = regions
+        self.manifest.analyses.append(record)
+        self.save()
+        return {
+            "provider": pid,
+            "provider_id": pid,
+            "labels": label_list,
+            "regions": regions,
+            "region_ids": [r.id for r in regions],
+            "warnings": warnings,
+            "analysis": record,
+            "character_id": char_id if regions else None,
+        }
+
+    analyze = analyse
 
     # --- planning ---
     def _resolve_head_state(self, head_state):

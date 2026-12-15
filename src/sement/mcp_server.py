@@ -31,8 +31,8 @@ from pathlib import Path
 from typing import Any
 
 from .engine import Engine, decode_image, encode_png
-from .registry import capabilities_dict
-from .schema import SementError
+from .registry import canonical_provider_id, capabilities_dict, get_provider_info
+from .schema import ProviderMissingError, SementError
 
 __all__ = [
     "analyse",
@@ -308,8 +308,19 @@ def import_manual_masks(
         return _error_dict(exc)
 
 
-def analyse(workspace: str | Path, project: str) -> dict[str, Any]:
-    """Existing/manual regions only. Never fakes ML analysis."""
+def analyse(
+    workspace: str | Path,
+    project: str,
+    labels: Any = None,
+    provider: Any = None,
+    threshold: Any = None,
+    **kw: Any,
+) -> dict[str, Any]:
+    """Report regions; with labels + an available segment provider, run real ML analysis.
+
+    Without labels, or when the provider is unavailable, keeps the honest
+    existing/manual_regions behaviour (ml_analysis_performed False + warnings).
+    """
     try:
         ws = _ws(workspace)
         engine, _ = _load_engine(ws, project)
@@ -321,17 +332,59 @@ def analyse(workspace: str | Path, project: str) -> dict[str, Any]:
             for p in caps
             if p["status"] != "available"
         ]
-        if not m.regions:
+        if labels is None:
+            labels = kw.get("labels")
+        if provider is None:
+            provider = kw.get("provider_id") or kw.get("provider")
+        if threshold is None:
+            threshold = kw.get("threshold")
+        if isinstance(labels, str):
+            labels = [p.strip() for p in labels.split(",") if p.strip()]
+        label_list = [str(x).strip() for x in (labels or []) if str(x).strip()]
+
+        ml_performed = False
+        analysis_source = "existing/manual regions only"
+        result_regions = m.regions
+        chosen_provider = None
+        analysis_record = None
+        if label_list:
+            chosen_provider = canonical_provider_id(str(provider or "grounding-sam"))
+            info = get_provider_info(chosen_provider)
+            if info is not None and info.status == "available":
+                try:
+                    res = engine.analyse(
+                        label_list,
+                        provider_id=chosen_provider,
+                        threshold=float(threshold) if threshold is not None else 0.25,
+                    )
+                    ml_performed = True
+                    analysis_source = chosen_provider
+                    result_regions = res["regions"]
+                    analysis_record = res["analysis"]
+                    warnings = list(res["warnings"])
+                except ProviderMissingError as exc:
+                    warnings.append(
+                        f"provider {chosen_provider} unavailable: {exc}; "
+                        "ML analysis not performed")
+            else:
+                reason = info.reason if info else "unknown provider"
+                status = info.status if info else "unknown"
+                warnings.append(
+                    f"provider {chosen_provider} unavailable (status={status}): "
+                    f"{reason}; ML analysis not performed")
+        elif not m.regions:
             warnings.append("no regions present; no ML analysis performed (manual masks only)")
         return {
             "project": str(project),
-            "regions": [_region_dict(r) for r in m.regions],
+            "regions": [_region_dict(r) for r in result_regions],
             "providers": caps,
             "capabilities": caps,
             "provider_statuses": {p["id"]: p["status"] for p in caps},
             "warnings": warnings,
-            "ml_analysis_performed": False,
-            "analysis_source": "existing/manual regions only",
+            "ml_analysis_performed": ml_performed,
+            "analysis_source": analysis_source,
+            "provider": chosen_provider,
+            "analysis": analysis_record,
             "head_op": m.head_op,
             "ops_count": len(m.ops),
         }
@@ -570,8 +623,9 @@ class WorkspaceTools:
     def import_manual_masks(self, project: str, masks_json: Any) -> dict[str, Any]:
         return import_manual_masks(self.workspace, project, masks_json)
 
-    def analyse(self, project: str) -> dict[str, Any]:
-        return analyse(self.workspace, project)
+    def analyse(self, project: str, labels: Any = None, provider: Any = None,
+                **kw: Any) -> dict[str, Any]:
+        return analyse(self.workspace, project, labels=labels, provider=provider, **kw)
 
     def preview_recolour(self, project: str, selector: Any = None, target_hex: str | None = None,
                          strength: float | None = None, feather_px: float | None = None,
@@ -651,9 +705,13 @@ def register_tools(server: Any, workspace: str | Path) -> Any:
         """Import manual mask regions (workspace path, list, or object)."""
         return tools.import_manual_masks(project, masks_json)
 
-    def analyse_tool(project: str) -> dict[str, Any]:
-        """Report existing/manual regions + provider statuses; never fakes ML."""
-        return tools.analyse(project)
+    def analyse_tool(
+        project: str,
+        labels: list[str] | None = None,
+        provider: str | None = None,
+    ) -> dict[str, Any]:
+        """Report regions, or run ML analysis for labels via an available segment provider."""
+        return tools.analyse(project, labels=labels, provider=provider)
 
     def preview_recolour_tool(
         project: str,
