@@ -12,20 +12,29 @@ from conftest import rect_mask, shirt_image, write_png
 from sement import mcp_server as ms
 
 EXPECTED_TOOLS = {
+    "accept_proposal",
     "analyse",
+    "apply_mask_op",
     "capabilities",
     "commit_preview",
+    "create_region",
     "current_info",
+    "delete_region",
     "discard_preview",
+    "duplicate_region",
     "export_image",
     "history",
     "import_image",
     "import_manual_masks",
     "inspect_project",
+    "list_regions",
     "preview_fill",
     "preview_recolour",
     "preview_warp",
     "redo",
+    "rename_region",
+    "revalidate_region",
+    "set_region_visible",
     "undo",
 }
 
@@ -333,6 +342,130 @@ def _stdio_smoke(ws: Path) -> dict:
                     return {"tools": sorted(t.name for t in tools.tools), "caps": payload}
 
     return asyncio.run(run())
+
+
+def test_manual_region_tools_function_level(tmp_path):
+    ws = tmp_path / "ws"
+    shirt_id = _setup_project(ws)
+
+    listed = ms.list_regions(ws, "proj")
+    assert isinstance(listed, list) and len(listed) == 1
+    entry = listed[0]
+    for key in ("id", "label", "custom", "status", "stale", "visible",
+                "bbox", "derived_from", "character_id"):
+        assert key in entry, entry
+    assert entry["id"] == shirt_id and entry["derived_from"] == []
+
+    created = ms.create_region(
+        ws, "proj", "hat", "brush",
+        {"points": [[10, 4], [20, 4]], "radius": 2}, actor="alice")
+    assert "error_code" not in created, created
+    assert created["label"] == "hat" and created["status"] == "accepted"
+    assert created["provenance"]["accepted_by"] == "alice"
+
+    grown = ms.apply_mask_op(ws, "proj", shirt_id, "grow", {"px": 2})
+    assert "error_code" not in grown, grown
+    assert grown["id"] != shirt_id
+    assert grown["derived_from"] == [shirt_id] and grown["label"] == "shirt"
+
+    renamed = ms.rename_region(ws, "proj", grown["id"], "top")
+    assert "error_code" not in renamed, renamed
+    assert renamed["label"] == "top" and renamed["derived_from"] == [grown["id"]]
+
+    dup = ms.duplicate_region(ws, "proj", renamed["id"])
+    assert "error_code" not in dup, dup
+    assert dup["id"] != renamed["id"] and dup["label"] == "top"
+
+    hidden = ms.set_region_visible(ws, "proj", dup["id"], False)
+    assert "error_code" not in hidden, hidden
+    assert hidden["id"] == dup["id"] and hidden["visible"] is False
+
+    deleted = ms.delete_region(ws, "proj", dup["id"])
+    assert "error_code" not in deleted, deleted
+    assert deleted["status"] == "deleted"
+
+    ids = {r["id"]: r for r in ms.list_regions(ws, "proj")}
+    assert ids[dup["id"]]["status"] == "deleted"
+    assert ids[grown["id"]]["status"] == "superseded"
+
+    # WorkspaceTools wrapper carries the same surface
+    tools = ms.WorkspaceTools(ws)
+    assert len(tools.list_regions("proj")) == len(ids)
+    via_wrapper = tools.create_region(
+        "proj", "cap", "rectangle", {"p1": [5, 50], "p2": [15, 55]})
+    assert "error_code" not in via_wrapper, via_wrapper
+
+
+def test_mask_op_coded_refusals(tmp_path):
+    ws = tmp_path / "ws"
+    _setup_project(ws)
+    dot = ms.create_region(
+        ws, "proj", "dot", "brush",
+        {"points": [[10, 4], [12, 4]], "radius": 1})
+    assert "error_code" not in dot, dot
+    before = len(ms.list_regions(ws, "proj"))
+
+    erased = ms.apply_mask_op(
+        ws, "proj", dot["id"], "brush",
+        {"points": [[10, 4], [12, 4]], "radius": 5, "erase": True})
+    _assert_error(erased, "E_INVALID_REGION")
+    assert len(ms.list_regions(ws, "proj")) == before
+
+    _assert_error(
+        ms.apply_mask_op(ws, "proj", dot["id"], "bogus", {}), "E_INVALID_REGION")
+    _assert_error(
+        ms.create_region(ws, "proj", "x", "bogus", {}), "E_INVALID_REGION")
+    _assert_error(
+        ms.apply_mask_op(ws, "proj", "nope", "grow", {"px": 1}), "E_NO_TARGET")
+    _assert_error(
+        ms.apply_mask_op(ws, "proj", dot["id"], "grow", {}), "E_INVALID_REGION")
+
+
+def test_accept_and_revalidate_tools_with_affected(tmp_path):
+    from sement.engine import Engine
+    from sement.schema import Proposal
+
+    ws = tmp_path / "ws"
+    shirt_id = _setup_project(ws)
+
+    engine = Engine(str(ws / "proj"))
+    src = engine.manifest.regions[0]
+    engine.manifest.proposals.append(Proposal(
+        id="prop-hat", prompt="hat", label=None,
+        character_id=src.character_id, scope="character", status="proposal",
+        mask_blob=src.mask_blob, bbox=list(src.bbox),
+        source_head_op=engine.manifest.head_op,
+        source_sha256=engine.manifest.source.blob,
+    ))
+    engine.save()
+
+    accepted = ms.accept_proposal(ws, "proj", "prop-hat", actor="alice")
+    assert "error_code" not in accepted, accepted
+    assert accepted["label"] == "hat" and accepted["status"] == "accepted"
+    assert accepted["provenance"]["accepted_by"] == "alice"
+    _assert_error(ms.accept_proposal(ws, "proj", "prop-hat"), "E_INVALID_REGION")
+
+    engine = Engine(str(ws / "proj"))
+    engine.get_region(shirt_id).stale = True
+    engine.save()
+    _assert_error(
+        ms.preview_recolour(ws, "proj", {"region_id": shirt_id}, "#8B0000"),
+        "E_STALE_PLAN")
+
+    out = ms.revalidate_region(ws, "proj", shirt_id)
+    assert "error_code" not in out, out
+    assert out["id"] == shirt_id and out["stale"] is False
+
+    preview = ms.preview_recolour(
+        ws, "proj", {"region_id": shirt_id}, "#8B0000", feather_px=2.0)
+    assert "error_code" not in preview, preview
+    affected = preview["affected"]
+    assert affected["requested_region_id"] == shirt_id
+    assert affected["bbox"] == [16, 16, 48, 48]
+    assert affected["affected_pixels"] > 0
+    assert affected["grown_px"] == 2.0
+    assert affected["outside_diff"]["max_absdiff"] == 0
+    assert "holes_count" not in affected
 
 
 def test_stdio_tools_list_smoke(tmp_path):

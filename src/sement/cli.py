@@ -10,7 +10,7 @@ import numpy as np
 
 from .engine import Engine, decode_image, encode_png
 from .registry import capabilities_dict
-from .schema import SementError
+from .schema import NoTargetError, SementError
 from .store import init_project, load_project
 
 
@@ -32,6 +32,105 @@ def _parse_point(text: str) -> dict:
         f = float(p)
         vals.append(int(f) if f.is_integer() else f)
     return {"x": vals[0], "y": vals[1]}
+
+
+def _xy(text: str) -> list:
+    pt = _parse_point(text)
+    return [pt["x"], pt["y"]]
+
+
+def _parse_points(text: str) -> list[list]:
+    return [_xy(part) for part in str(text).split(";") if part.strip()]
+
+
+def _actor_arg(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--actor", default="user")
+
+
+def _mask_op_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--points", default=None, help="'x,y;x,y;...' point list")
+    p.add_argument("--radius", type=int, default=None)
+    p.add_argument("--erase", action="store_true")
+    p.add_argument("--px", type=int, default=None)
+    p.add_argument("--p1", default=None, help="'x,y'")
+    p.add_argument("--p2", default=None, help="'x,y'")
+    p.add_argument("--center", default=None, help="'x,y'")
+    p.add_argument("--axes", default=None, help="'rx,ry'")
+    p.add_argument("--other", dest="other", default=None,
+                   help="other region id (union/intersect/subtract)")
+
+
+def _mask_params_from_args(args) -> dict:
+    params: dict = {}
+    if getattr(args, "points", None):
+        params["points"] = _parse_points(args.points)
+    if getattr(args, "radius", None) is not None:
+        params["radius"] = args.radius
+    if getattr(args, "erase", False):
+        params["erase"] = True
+    if getattr(args, "px", None) is not None:
+        params["px"] = args.px
+    if getattr(args, "p1", None):
+        params["p1"] = _xy(args.p1)
+    if getattr(args, "p2", None):
+        params["p2"] = _xy(args.p2)
+    if getattr(args, "center", None):
+        params["center"] = _xy(args.center)
+    if getattr(args, "axes", None):
+        params["axes"] = _xy(args.axes)
+    if getattr(args, "other", None):
+        params["other_region_id"] = args.other
+    return params
+
+
+def _region_summary(region) -> dict:
+    return {
+        "id": region.id,
+        "label": region.label,
+        "custom": bool(getattr(region, "custom", False)),
+        "status": region.status,
+        "stale": bool(getattr(region, "stale", False)),
+        "visible": bool(getattr(region, "visible", True)),
+        "bbox": list(region.bbox),
+        "derived_from": list(getattr(region, "derived_from", []) or []),
+        "character_id": region.character_id,
+    }
+
+
+def _affected_breakdown(engine, result) -> dict:
+    """R4: requested-vs-actual affected info derivable from an existing
+    engine Result (no engine changes, no invented numbers). Counts that
+    are not carried on Result/metrics (e.g. vacated_count) stay absent."""
+    metrics = dict(getattr(result, "metrics", None) or {})
+    params = dict(getattr(result, "params", None) or {})
+    region = None
+    try:
+        region = engine.get_region(result.region_id)
+    except Exception:
+        region = None
+    affected = {
+        "requested_region_id": result.region_id,
+        "mask_blob": region.mask_blob if region is not None else None,
+        "bbox": list(region.bbox) if region is not None else None,
+        "affected_blob": getattr(result, "affected_blob", None),
+        "affected_pixels": metrics.get("affected_pixels"),
+        "grown_px": params.get("feather_px"),
+        "outside_diff": metrics.get("outside_diff"),
+    }
+    if "holes" in metrics:
+        affected["holes_count"] = metrics["holes"]
+    if "vacated_count" in metrics:
+        affected["vacated_count"] = metrics["vacated_count"]
+    if getattr(result, "uncertainty_blob", None):
+        affected["uncertainty_blob"] = result.uncertainty_blob
+    return affected
+
+
+CREATE_OPS = ["brush", "polygon", "lasso", "rectangle", "ellipse"]
+MASK_OPS = CREATE_OPS + [
+    "grow", "contract", "feather", "invert", "union", "intersect",
+    "subtract", "duplicate", "clear",
+]
 
 
 def _selector_args(p: argparse.ArgumentParser) -> None:
@@ -78,11 +177,60 @@ def _run_op(args, project_dir: Path, request: dict) -> dict:
         "provider": result.actual_provider,
         "degraded": result.degraded,
         "metrics": result.metrics,
+        "affected": _affected_breakdown(engine, result),
         "preview": preview_path,
         "committed": committed,
         "pending": not committed,
         "head_op": engine.manifest.head_op,
     }
+
+
+def _dispatch_region(args, project_dir: Path) -> int:
+    sub = args.region_command
+    engine = Engine(project_dir)
+    actor = getattr(args, "actor", "user") or "user"
+    if sub == "inspect":
+        region = engine.get_region(args.region_id)
+        if region is None:
+            raise NoTargetError(f"no region with id {args.region_id!r}")
+        payload = _region_summary(region)
+        payload.update({
+            "mask_blob": region.mask_blob,
+            "geometry_head_op": region.geometry_head_op,
+            "scope": region.scope,
+            "depth_rank": getattr(region, "depth_rank", 0),
+            "occluded_by": list(getattr(region, "occluded_by", []) or []),
+        })
+        _print(payload)
+        return 0
+    if sub == "create":
+        region = engine.create_region(
+            args.label,
+            {"op": args.op, "params": _mask_params_from_args(args)},
+            actor=actor,
+        )
+        _print(_region_summary(region))
+        return 0
+    if sub == "rename":
+        _print(_region_summary(engine.rename_region(
+            args.region_id, args.label, actor=actor)))
+        return 0
+    if sub == "delete":
+        _print(_region_summary(engine.delete_region(args.region_id, actor=actor)))
+        return 0
+    if sub == "duplicate":
+        if getattr(args, "label", None):
+            region = engine.apply_mask_op(
+                args.region_id, "duplicate", {"label": args.label}, actor=actor)
+        else:
+            region = engine.duplicate_region(args.region_id, actor=actor)
+        _print(_region_summary(region))
+        return 0
+    if sub == "set-visible":
+        _print(_region_summary(engine.set_region_visible(
+            args.region_id, bool(args.visible), actor=actor)))
+        return 0
+    raise ValueError(f"unknown region command {sub!r}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -180,6 +328,68 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("history")
     p.add_argument("project_dir")
+
+    p = sub.add_parser("accept")
+    p.add_argument("project_dir")
+    p.add_argument("proposal_id")
+    p.add_argument("--label", default=None)
+    _actor_arg(p)
+
+    p = sub.add_parser("revalidate")
+    p.add_argument("project_dir")
+    p.add_argument("region_id")
+    _actor_arg(p)
+
+    p = sub.add_parser("regions")
+    p.add_argument("project_dir")
+    p.add_argument("--all", dest="all_regions", action="store_true",
+                   help="include superseded/deleted regions (default: accepted only)")
+
+    rp = sub.add_parser("region")
+    rsub = rp.add_subparsers(dest="region_command", required=True)
+
+    p = rsub.add_parser("inspect")
+    p.add_argument("project_dir")
+    p.add_argument("region_id")
+
+    p = rsub.add_parser("create")
+    p.add_argument("project_dir")
+    p.add_argument("--label", required=True)
+    p.add_argument("--op", required=True, choices=CREATE_OPS)
+    _mask_op_args(p)
+    _actor_arg(p)
+
+    p = rsub.add_parser("rename")
+    p.add_argument("project_dir")
+    p.add_argument("region_id")
+    p.add_argument("--label", required=True)
+    _actor_arg(p)
+
+    p = rsub.add_parser("delete")
+    p.add_argument("project_dir")
+    p.add_argument("region_id")
+    _actor_arg(p)
+
+    p = rsub.add_parser("duplicate")
+    p.add_argument("project_dir")
+    p.add_argument("region_id")
+    p.add_argument("--label", default=None)
+    _actor_arg(p)
+
+    p = rsub.add_parser("set-visible")
+    p.add_argument("project_dir")
+    p.add_argument("region_id")
+    grp = p.add_mutually_exclusive_group(required=True)
+    grp.add_argument("--visible", action="store_true", dest="visible")
+    grp.add_argument("--hidden", action="store_false", dest="visible")
+    _actor_arg(p)
+
+    p = sub.add_parser("mask")
+    p.add_argument("project_dir")
+    p.add_argument("region_id")
+    p.add_argument("--op", required=True, choices=MASK_OPS)
+    _mask_op_args(p)
+    _actor_arg(p)
     return parser
 
 
@@ -349,6 +559,40 @@ def _dispatch(args) -> int:
         engine = Engine(project_dir)
         report = engine.gc(dry_run=not args.apply)
         _print(report)
+        return 0
+
+    if cmd == "accept":
+        engine = Engine(project_dir)
+        region = engine.accept_proposal(
+            args.proposal_id, label=args.label,
+            actor=getattr(args, "actor", "user") or "user")
+        _print(_region_summary(region))
+        return 0
+
+    if cmd == "revalidate":
+        engine = Engine(project_dir)
+        region = engine.revalidate_region(
+            args.region_id, actor=getattr(args, "actor", "user") or "user")
+        _print(_region_summary(region))
+        return 0
+
+    if cmd == "regions":
+        engine = Engine(project_dir)
+        regions = engine.list_regions()
+        if not args.all_regions:
+            regions = [r for r in regions if r.status == "accepted"]
+        _print([_region_summary(r) for r in regions])
+        return 0
+
+    if cmd == "region":
+        return _dispatch_region(args, project_dir)
+
+    if cmd == "mask":
+        engine = Engine(project_dir)
+        region = engine.apply_mask_op(
+            args.region_id, args.op, _mask_params_from_args(args),
+            actor=getattr(args, "actor", "user") or "user")
+        _print(_region_summary(region))
         return 0
 
     raise ValueError(f"unknown command {cmd!r}")

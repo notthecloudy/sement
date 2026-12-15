@@ -35,23 +35,32 @@ from .registry import canonical_provider_id, capabilities_dict, get_provider_inf
 from .schema import ProviderMissingError, SementError
 
 __all__ = [
+    "accept_proposal",
     "analyse",
+    "apply_mask_op",
     "capabilities",
     "commit_preview",
+    "create_region",
     "create_server",
     "current_info",
+    "delete_region",
     "discard_preview",
+    "duplicate_region",
     "export_image",
     "history",
     "import_image",
     "import_manual_masks",
     "inspect_project",
+    "list_regions",
     "main",
     "preview_fill",
     "preview_recolour",
     "preview_warp",
     "redo",
     "register_tools",
+    "rename_region",
+    "revalidate_region",
+    "set_region_visible",
     "undo",
     "WorkspaceTools",
 ]
@@ -135,6 +144,7 @@ def _region_dict(region) -> dict[str, Any]:
         "mask_blob": region.mask_blob,
         "depth_rank": getattr(region, "depth_rank", 0),
         "visible": getattr(region, "visible", True),
+        "derived_from": list(getattr(region, "derived_from", []) or []),
         "provenance": region.provenance.model_dump(mode="json"),
     }
 
@@ -156,6 +166,44 @@ def _proposal_dict(proposal) -> dict[str, Any]:
         "source_sha256": proposal.source_sha256,
         "provenance": proposal.provenance.model_dump(mode="json"),
     }
+
+
+MASK_OPS = {
+    "brush", "polygon", "lasso", "rectangle", "ellipse", "grow",
+    "contract", "feather", "invert", "union", "intersect", "subtract",
+    "duplicate", "clear",
+}
+
+
+def _affected_breakdown(engine, result) -> dict[str, Any]:
+    """R4: requested-vs-actual affected info from an existing engine Result.
+
+    Only fields already carried by Result/metrics are surfaced (no invented
+    numbers); counts absent from metrics (e.g. vacated_count) stay absent.
+    """
+    metrics = dict(getattr(result, "metrics", None) or {})
+    params = dict(getattr(result, "params", None) or {})
+    region = None
+    try:
+        region = engine.get_region(result.region_id)
+    except Exception:
+        region = None
+    affected = {
+        "requested_region_id": result.region_id,
+        "mask_blob": region.mask_blob if region is not None else None,
+        "bbox": list(region.bbox) if region is not None else None,
+        "affected_blob": getattr(result, "affected_blob", None),
+        "affected_pixels": metrics.get("affected_pixels"),
+        "grown_px": params.get("feather_px"),
+        "outside_diff": metrics.get("outside_diff"),
+    }
+    if "holes" in metrics:
+        affected["holes_count"] = metrics["holes"]
+    if "vacated_count" in metrics:
+        affected["vacated_count"] = metrics["vacated_count"]
+    if getattr(result, "uncertainty_blob", None):
+        affected["uncertainty_blob"] = result.uncertainty_blob
+    return affected
 
 
 def _load_engine(ws: Path, project: Any) -> tuple[Engine, Path]:
@@ -468,6 +516,7 @@ def _preview(
         "type": result.op_type,
         "region_id": result.region_id,
         "metrics": metrics,
+        "affected": _affected_breakdown(engine, result),
         "degraded": bool(metrics["degraded"]),
         "preview_path": str(preview_path.resolve()),
         "preview_blob": result.preview_blob,
@@ -683,6 +732,151 @@ def current_info(workspace: str | Path, project: str) -> dict[str, Any]:
         return _error_dict(exc)
 
 
+# --- manual region/mask editing (Lane B) ---
+
+
+def _check_mask_op(op: Any) -> str:
+    name = str(op).strip().lower() if op is not None else ""
+    if name not in MASK_OPS:
+        raise _ToolError(
+            "E_INVALID_REGION",
+            f"unknown mask op {op!r}; expected one of {sorted(MASK_OPS)}",
+        )
+    return name
+
+
+def _check_params(params: Any) -> dict[str, Any]:
+    if params is None:
+        return {}
+    if not isinstance(params, dict):
+        raise _ToolError("E_INVALID_REGION", "params must be an object")
+    return dict(params)
+
+
+def accept_proposal(
+    workspace: str | Path, project: str, proposal_id: str,
+    actor: str = "user", label: str | None = None, **kw: Any,
+) -> dict[str, Any]:
+    try:
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        region = engine.accept_proposal(
+            str(proposal_id),
+            label=label if label is not None else kw.get("label"),
+            actor=str(actor or "user"),
+        )
+        return _region_dict(region)
+    except Exception as exc:
+        return _error_dict(exc)
+
+
+def revalidate_region(
+    workspace: str | Path, project: str, region_id: str, actor: str = "user"
+) -> dict[str, Any]:
+    try:
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        return _region_dict(engine.revalidate_region(
+            str(region_id), actor=str(actor or "user")))
+    except Exception as exc:
+        return _error_dict(exc)
+
+
+def list_regions(workspace: str | Path, project: str) -> Any:
+    """All regions (accepted/superseded/deleted) as summary dicts."""
+    try:
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        return [_region_dict(r) for r in engine.list_regions()]
+    except Exception as exc:
+        return _error_dict(exc)
+
+
+def create_region(
+    workspace: str | Path, project: str, label: str, op: Any,
+    params: Any = None, actor: str = "user",
+) -> dict[str, Any]:
+    try:
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        region = engine.create_region(
+            str(label),
+            {"op": _check_mask_op(op), "params": _check_params(params)},
+            actor=str(actor or "user"),
+        )
+        return _region_dict(region)
+    except Exception as exc:
+        return _error_dict(exc)
+
+
+def apply_mask_op(
+    workspace: str | Path, project: str, region_id: str, op: Any,
+    params: Any = None, actor: str = "user",
+) -> dict[str, Any]:
+    try:
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        region = engine.apply_mask_op(
+            str(region_id), _check_mask_op(op), _check_params(params),
+            actor=str(actor or "user"),
+        )
+        return _region_dict(region)
+    except Exception as exc:
+        return _error_dict(exc)
+
+
+def rename_region(
+    workspace: str | Path, project: str, region_id: str, label: str,
+    actor: str = "user",
+) -> dict[str, Any]:
+    try:
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        return _region_dict(engine.rename_region(
+            str(region_id), str(label), actor=str(actor or "user")))
+    except Exception as exc:
+        return _error_dict(exc)
+
+
+def delete_region(
+    workspace: str | Path, project: str, region_id: str, actor: str = "user"
+) -> dict[str, Any]:
+    try:
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        return _region_dict(engine.delete_region(
+            str(region_id), actor=str(actor or "user")))
+    except Exception as exc:
+        return _error_dict(exc)
+
+
+def duplicate_region(
+    workspace: str | Path, project: str, region_id: str, actor: str = "user"
+) -> dict[str, Any]:
+    try:
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        return _region_dict(engine.duplicate_region(
+            str(region_id), actor=str(actor or "user")))
+    except Exception as exc:
+        return _error_dict(exc)
+
+
+def set_region_visible(
+    workspace: str | Path, project: str, region_id: str, visible: Any,
+    actor: str = "user",
+) -> dict[str, Any]:
+    try:
+        if visible is None:
+            raise _ToolError("E_INVALID_REGION", "visible required")
+        ws = _ws(workspace)
+        engine, _ = _load_engine(ws, project)
+        return _region_dict(engine.set_region_visible(
+            str(region_id), bool(visible), actor=str(actor or "user")))
+    except Exception as exc:
+        return _error_dict(exc)
+
+
 class WorkspaceTools:
     """Workspace-bound convenience wrapper over the plain functions."""
 
@@ -749,6 +943,43 @@ class WorkspaceTools:
 
     def current_info(self, project: str) -> dict[str, Any]:
         return current_info(self.workspace, project)
+
+    def accept_proposal(self, project: str, proposal_id: str,
+                        actor: str = "user") -> dict[str, Any]:
+        return accept_proposal(self.workspace, project, proposal_id, actor=actor)
+
+    def revalidate_region(self, project: str, region_id: str,
+                          actor: str = "user") -> dict[str, Any]:
+        return revalidate_region(self.workspace, project, region_id, actor=actor)
+
+    def list_regions(self, project: str) -> Any:
+        return list_regions(self.workspace, project)
+
+    def create_region(self, project: str, label: str, op: Any,
+                      params: Any = None, actor: str = "user") -> dict[str, Any]:
+        return create_region(self.workspace, project, label, op, params, actor=actor)
+
+    def apply_mask_op(self, project: str, region_id: str, op: Any,
+                      params: Any = None, actor: str = "user") -> dict[str, Any]:
+        return apply_mask_op(self.workspace, project, region_id, op, params,
+                             actor=actor)
+
+    def rename_region(self, project: str, region_id: str, label: str,
+                      actor: str = "user") -> dict[str, Any]:
+        return rename_region(self.workspace, project, region_id, label, actor=actor)
+
+    def delete_region(self, project: str, region_id: str,
+                      actor: str = "user") -> dict[str, Any]:
+        return delete_region(self.workspace, project, region_id, actor=actor)
+
+    def duplicate_region(self, project: str, region_id: str,
+                         actor: str = "user") -> dict[str, Any]:
+        return duplicate_region(self.workspace, project, region_id, actor=actor)
+
+    def set_region_visible(self, project: str, region_id: str, visible: Any,
+                           actor: str = "user") -> dict[str, Any]:
+        return set_region_visible(self.workspace, project, region_id, visible,
+                                  actor=actor)
 
 
 # ---------------------------------------------------------------------------
@@ -870,6 +1101,55 @@ def register_tools(server: Any, workspace: str | Path) -> Any:
         """Return head_op, source/current blob shas, and image size."""
         return tools.current_info(project)
 
+    def accept_proposal_tool(project: str, proposal_id: str,
+                             actor: str = "user") -> dict[str, Any]:
+        """Accept a pending proposal, returning the new region summary."""
+        return tools.accept_proposal(project, proposal_id, actor=actor)
+
+    def revalidate_region_tool(project: str, region_id: str,
+                               actor: str = "user") -> dict[str, Any]:
+        """Clear a region's stale flag so it can be planned/executed again."""
+        return tools.revalidate_region(project, region_id, actor=actor)
+
+    def list_regions_tool(project: str) -> dict[str, Any]:
+        """List all regions (accepted, superseded and deleted) as summaries."""
+        result = tools.list_regions(project)
+        if isinstance(result, dict):  # error dict (success here is a list)
+            return result
+        return {"regions": result, "count": len(result)}
+
+    def create_region_tool(project: str, label: str, op: str,
+                           params: dict[str, Any] | None = None,
+                           actor: str = "user") -> dict[str, Any]:
+        """Create a region by applying a mask op to an empty canvas mask."""
+        return tools.create_region(project, label, op, params, actor=actor)
+
+    def apply_mask_op_tool(project: str, region_id: str, op: str,
+                           params: dict[str, Any] | None = None,
+                           actor: str = "user") -> dict[str, Any]:
+        """Apply a mask op (brush/grow/invert/union/...) minting a derived region."""
+        return tools.apply_mask_op(project, region_id, op, params, actor=actor)
+
+    def rename_region_tool(project: str, region_id: str, label: str,
+                           actor: str = "user") -> dict[str, Any]:
+        """Rename a region (new record superseding the old one)."""
+        return tools.rename_region(project, region_id, label, actor=actor)
+
+    def delete_region_tool(project: str, region_id: str,
+                           actor: str = "user") -> dict[str, Any]:
+        """Mark a region deleted."""
+        return tools.delete_region(project, region_id, actor=actor)
+
+    def duplicate_region_tool(project: str, region_id: str,
+                              actor: str = "user") -> dict[str, Any]:
+        """Duplicate a region's mask under a new region id."""
+        return tools.duplicate_region(project, region_id, actor=actor)
+
+    def set_region_visible_tool(project: str, region_id: str, visible: bool,
+                                actor: str = "user") -> dict[str, Any]:
+        """Set a region's visibility flag."""
+        return tools.set_region_visible(project, region_id, visible, actor=actor)
+
     for fn, name in [
         (capabilities_tool, "capabilities"),
         (inspect_project_tool, "inspect_project"),
@@ -886,6 +1166,15 @@ def register_tools(server: Any, workspace: str | Path) -> Any:
         (redo_tool, "redo"),
         (export_image_tool, "export_image"),
         (current_info_tool, "current_info"),
+        (accept_proposal_tool, "accept_proposal"),
+        (revalidate_region_tool, "revalidate_region"),
+        (list_regions_tool, "list_regions"),
+        (create_region_tool, "create_region"),
+        (apply_mask_op_tool, "apply_mask_op"),
+        (rename_region_tool, "rename_region"),
+        (delete_region_tool, "delete_region"),
+        (duplicate_region_tool, "duplicate_region"),
+        (set_region_visible_tool, "set_region_visible"),
     ]:
         _register_tool(server, fn, name)
     return server

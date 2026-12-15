@@ -266,3 +266,194 @@ def test_cli_fill_sd_fake_provider_threads_params(tmp_path, capsys, monkeypatch)
     ])
     assert code == 0, err
     assert json.loads(out)["head_op"] == 0
+
+
+def _regions(capsys, project, *extra):
+    code, out, err = run(capsys, ["regions", str(project), *extra])
+    assert code == 0, err
+    return json.loads(out)
+
+
+def test_cli_regions_inspect_and_lifecycle(tmp_path, capsys):
+    project = _cli_project(tmp_path, capsys)
+    regions = _regions(capsys, project)
+    assert len(regions) == 1
+    shirt = regions[0]
+    assert shirt["label"] == "shirt" and shirt["status"] == "accepted"
+    assert shirt["stale"] is False and shirt["visible"] is True
+    assert shirt["bbox"] == [16, 16, 48, 48]
+
+    code, out, err = run(capsys, ["region", "inspect", str(project), shirt["id"]])
+    assert code == 0, err
+    inspected = json.loads(out)
+    assert inspected["id"] == shirt["id"] and inspected["mask_blob"]
+
+    code, out, err = run(capsys, [
+        "region", "inspect", str(project), "nope"])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_NO_TARGET"
+
+    code, out, err = run(capsys, [
+        "region", "create", str(project), "--label", "hat", "--op", "brush",
+        "--points", "10,4;20,4", "--radius", "2", "--actor", "alice",
+    ])
+    assert code == 0, err
+    hat = json.loads(out)
+    assert hat["label"] == "hat" and hat["status"] == "accepted"
+    assert hat["derived_from"] == []
+    from sement.engine import Engine
+
+    assert Engine(project).history()[-1]["actor"] == "alice"
+
+    code, out, err = run(capsys, [
+        "region", "rename", str(project), hat["id"], "--label", "cap"])
+    assert code == 0, err
+    cap = json.loads(out)
+    assert cap["id"] != hat["id"] and cap["label"] == "cap"
+    assert cap["derived_from"] == [hat["id"]]
+    accepted = _regions(capsys, project)
+    assert [r["label"] for r in accepted] == ["shirt", "cap"]
+    everything = _regions(capsys, project, "--all")
+    by_id = {r["id"]: r for r in everything}
+    assert by_id[hat["id"]]["status"] == "superseded"
+
+    code, out, err = run(capsys, [
+        "region", "duplicate", str(project), cap["id"], "--label", "cap2"])
+    assert code == 0, err
+    dup = json.loads(out)
+    assert dup["id"] != cap["id"] and dup["label"] == "cap2"
+
+    code, out, err = run(capsys, [
+        "region", "set-visible", str(project), dup["id"], "--hidden"])
+    assert code == 0, err
+    assert json.loads(out)["visible"] is False
+    code, out, err = run(capsys, [
+        "region", "set-visible", str(project), dup["id"], "--visible"])
+    assert code == 0, err
+    assert json.loads(out)["visible"] is True
+
+    code, out, err = run(capsys, [
+        "region", "delete", str(project), dup["id"]])
+    assert code == 0, err
+    assert json.loads(out)["status"] == "deleted"
+    assert dup["id"] not in [r["id"] for r in _regions(capsys, project)]
+    assert dup["id"] in [r["id"] for r in _regions(capsys, project, "--all")]
+
+
+def test_cli_mask_ops_and_refusal(tmp_path, capsys):
+    project = _cli_project(tmp_path, capsys)
+    shirt = _regions(capsys, project)[0]
+
+    code, out, err = run(capsys, [
+        "mask", str(project), shirt["id"], "--op", "grow", "--px", "2"])
+    assert code == 0, err
+    grown = json.loads(out)
+    assert grown["id"] != shirt["id"]
+    assert grown["derived_from"] == [shirt["id"]]
+
+    code, out, err = run(capsys, [
+        "mask", str(project), grown["id"], "--op", "invert"])
+    assert code == 0, err
+    inverted = json.loads(out)
+    assert inverted["derived_from"] == [grown["id"]]
+
+    code, out, err = run(capsys, [
+        "region", "create", str(project), "--label", "dot", "--op", "brush",
+        "--points", "10,4;12,4", "--radius", "1"])
+    assert code == 0, err
+    dot = json.loads(out)
+
+    before = len(_regions(capsys, project, "--all"))
+    code, out, err = run(capsys, [
+        "mask", str(project), dot["id"], "--op", "brush",
+        "--points", "10,4;12,4", "--radius", "5", "--erase"])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_INVALID_REGION"
+    assert len(_regions(capsys, project, "--all")) == before
+
+    code, out, err = run(capsys, [
+        "mask", str(project), dot["id"], "--op", "union"])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_INVALID_REGION"
+
+    code, out, err = run(capsys, [
+        "mask", str(project), dot["id"], "--op", "grow"])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_INVALID_REGION"
+
+
+def _seed_proposal(project, prop_id="prop-hat"):
+    from sement.engine import Engine
+    from sement.schema import Proposal
+
+    engine = Engine(project)
+    src = engine.manifest.regions[0]
+    engine.manifest.proposals.append(Proposal(
+        id=prop_id, prompt="hat", label=None,
+        character_id=src.character_id, scope="character", status="proposal",
+        mask_blob=src.mask_blob, bbox=list(src.bbox),
+        source_head_op=engine.manifest.head_op,
+        source_sha256=engine.manifest.source.blob,
+    ))
+    engine.save()
+    return prop_id
+
+
+def test_cli_accept_and_revalidate(tmp_path, capsys):
+    project = _cli_project(tmp_path, capsys)
+    _seed_proposal(project)
+    code, out, err = run(capsys, [
+        "accept", str(project), "prop-hat", "--actor", "alice"])
+    assert code == 0, err
+    accepted = json.loads(out)
+    assert accepted["label"] == "hat" and accepted["status"] == "accepted"
+
+    from sement.engine import Engine
+
+    engine = Engine(project)
+    assert engine.get_proposal("prop-hat").status == "accepted"
+    # accept_proposal stamps actor into provenance (it appends no history op)
+    assert engine.get_region(accepted["id"]).provenance.accepted_by == "alice"
+
+    # re-accepting a consumed proposal is a coded refusal
+    code, out, err = run(capsys, ["accept", str(project), "prop-hat"])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_INVALID_REGION"
+
+    shirt_id = _regions(capsys, project)[0]["id"]
+    engine = Engine(project)
+    engine.get_region(shirt_id).stale = True
+    engine.save()
+
+    code, out, err = run(capsys, [
+        "recolour", str(project), "--region", shirt_id,
+        "--target", "#FF0000", "--preview", str(tmp_path / "p.png")])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_STALE_PLAN"
+
+    code, out, err = run(capsys, ["revalidate", str(project), shirt_id])
+    assert code == 0, err
+    assert json.loads(out)["stale"] is False
+
+    code, out, err = run(capsys, ["revalidate", str(project), "nope"])
+    assert code != 0
+    assert json.loads(err)["code"] == "E_NO_TARGET"
+
+
+def test_cli_recolour_surfaces_affected_breakdown(tmp_path, capsys):
+    project = _cli_project(tmp_path, capsys)
+    shirt = _regions(capsys, project)[0]
+    code, out, err = run(capsys, [
+        "recolour", str(project), "--region", shirt["id"],
+        "--target", "#8B0000", "--preview", str(tmp_path / "p.png"),
+    ])
+    assert code == 0, err
+    affected = json.loads(out)["affected"]
+    assert affected["requested_region_id"] == shirt["id"]
+    assert affected["bbox"] == [16, 16, 48, 48]
+    assert affected["mask_blob"]
+    assert affected["affected_blob"]
+    assert affected["affected_pixels"] > 0
+    assert affected["grown_px"] == 2.0
+    assert affected["outside_diff"]["max_absdiff"] == 0
+    assert "holes_count" not in affected  # not carried for recolour metrics
