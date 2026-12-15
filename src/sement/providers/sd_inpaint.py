@@ -10,10 +10,28 @@ import cv2
 import numpy as np
 
 from ..composite import to_bool_mask
+from ..schema import ProviderFailedError
 from .base import ProviderInfo
 
 PROVIDER_ID = "sd-inpaint"
 MODEL_ENV_VAR = "SEMENT_SD_INPAINT_MODEL"
+SAFETY_CHECKER_ENV_VAR = "SEMENT_SD_SAFETY_CHECKER"
+# Output-crop mean (0-255 scale) below this is treated as a black frame, not a candidate.
+BLACK_FRAME_MEAN_THRESHOLD = 0.5
+
+
+class SafetyCheckerBlockedError(ProviderFailedError):
+    """Generation flagged by the diffusers safety checker; never a candidate.
+
+    Subclasses the provider-failure coded error so engine callers see a
+    provider failure, with code E_SAFETY_BLOCKED distinguishing a block
+    from a broken generator (which raises RuntimeError, see black-frame guard).
+    """
+
+    code = "E_SAFETY_BLOCKED"
+
+
+SafetyBlockedError = SafetyCheckerBlockedError
 SOURCE_REPO = "stable-diffusion-v1-5/stable-diffusion-inpainting"
 # E2 spike (RTX 3050 6GB, sequential_cpu_offload): ~1.26 GiB peak VRAM at inference.
 VRAM_ESTIMATE_MB = 1300
@@ -177,6 +195,106 @@ class _StubGenerator:
         return self
 
 
+def _parse_safety_value(value, source: str) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        v = value.strip().lower()
+        if v == "on":
+            return True
+        if v == "off":
+            return False
+    raise ValueError(
+        f"{source} must be 'on' or 'off' (got {value!r}); "
+        f"set {SAFETY_CHECKER_ENV_VAR}=on/off or pass safety_checker=True/False"
+    )
+
+
+def resolve_safety_checker_enabled(explicit=None) -> bool:
+    """Safety policy resolution: constructor param > env > default ON.
+
+    An empty/whitespace env value counts as unset (default ON). Any other
+    invalid value raises ValueError: a mistyped policy must fail loudly,
+    never silently change whether outputs are checked.
+    """
+    if explicit is not None:
+        return _parse_safety_value(explicit, "safety_checker param")
+    env = os.environ.get(SAFETY_CHECKER_ENV_VAR)
+    if env is not None and env.strip() != "":
+        return _parse_safety_value(env, f"env {SAFETY_CHECKER_ENV_VAR}")
+    return True
+
+
+_SAFETY_ABSENT = object()
+
+
+def _apply_safety_setting(pipe, enabled: bool) -> None:
+    """Enable = leave/restore the pipe's own checker; disable = checker None.
+
+    The pre-disable checker is stashed so a reused injected pipeline can be
+    re-enabled. Objects without a safety_checker attribute get one set to
+    None when disabling (records intent; harmless for fakes).
+    """
+    if enabled:
+        saved = getattr(pipe, "_sement_saved_safety_checker", None)
+        if saved is None and not hasattr(pipe, "_sement_saved_safety_checker"):
+            return  # never disabled by us: leave default/stub untouched
+        try:
+            if saved is _SAFETY_ABSENT:
+                if hasattr(pipe, "safety_checker"):
+                    delattr(pipe, "safety_checker")
+            else:
+                pipe.safety_checker = saved
+        except Exception:
+            pass
+        return
+    if not hasattr(pipe, "_sement_saved_safety_checker"):
+        try:
+            pipe._sement_saved_safety_checker = getattr(pipe, "safety_checker", _SAFETY_ABSENT)
+        except Exception:
+            pass
+    try:
+        pipe.safety_checker = None
+    except Exception:
+        pass
+
+
+def _looks_like_flags(value) -> bool:
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    if isinstance(value, np.ndarray):
+        return value.dtype == bool
+    if isinstance(value, (list, tuple)):
+        return len(value) > 0 and all(isinstance(x, (bool, np.bool_)) for x in value)
+    return False
+
+
+def _extract_nsfw_flags(result) -> list[bool] | None:
+    """nsfw_content_detected from diffusers output / dict / (images, flags) tuple.
+
+    Returns None when the result carries no flags (checker disabled in
+    diffusers, or a legacy fake returning images only).
+    """
+    raw = None
+    if hasattr(result, "nsfw_content_detected"):
+        raw = result.nsfw_content_detected
+    elif isinstance(result, dict):
+        for key in ("nsfw_content_detected", "nsfw"):
+            if key in result:
+                raw = result[key]
+                break
+    elif isinstance(result, (tuple, list)) and len(result) >= 2 and _looks_like_flags(result[1]):
+        raw = result[1]
+    if raw is None:
+        return None
+    if isinstance(raw, (bool, np.bool_)):
+        return [bool(raw)]
+    try:
+        return [bool(x) for x in np.asarray(raw).ravel().tolist()]
+    except Exception:
+        return [bool(raw)]
+
+
 def _call_factory(factory, model_dir):
     try:
         arity = len(inspect.signature(factory).parameters)
@@ -185,12 +303,15 @@ def _call_factory(factory, model_dir):
     return factory() if arity == 0 else factory(model_dir)
 
 
-def _configure_pipeline(pipe) -> None:
-    """E2-proven setup for a 6GB card; each step skipped if the object lacks it."""
-    if hasattr(pipe, "safety_checker"):
-        # Upstream NSFW checker false-positives on cropped anime faces and
-        # returns black frames (observed in smoke); disable for local use.
-        pipe.safety_checker = None
+def _configure_pipeline(pipe, safety_enabled: bool = True) -> None:
+    """E2-proven setup for a 6GB card; each step skipped if the object lacks it.
+
+    Safety policy is explicit (see resolve_safety_checker_enabled): enabled
+    keeps the pipeline's default checker and its nsfw flags are inspected by
+    the caller; disabled sets safety_checker=None and is recorded in metrics.
+    The checker is never silently disabled here.
+    """
+    _apply_safety_setting(pipe, safety_enabled)
     slicing = getattr(pipe, "enable_attention_slicing", None)
     if callable(slicing):
         slicing()
@@ -205,7 +326,12 @@ def _configure_pipeline(pipe) -> None:
 def _output_rgb(result) -> np.ndarray:
     """Pipeline result (PIL .images[0], array, or dict) -> RGB uint8 HWC."""
     item = result
-    if hasattr(result, "images"):
+    if isinstance(result, (tuple, list)) and result:
+        # (images, nsfw_flags) tuple form; a bare list is a list of images.
+        item = result[0]
+        if isinstance(item, (list, tuple)) and item:
+            item = item[0]
+    elif hasattr(result, "images"):
         item = result.images[0]
     elif isinstance(result, dict):
         for key in ("images", "output", "image", "result"):
@@ -244,11 +370,23 @@ class SdInpaintProvider:
 
     def __init__(self, model_dir=None, pipeline=None, pipeline_factory=None,
                  generator_factory=None, model_path=None, session=None,
-                 session_factory=None):
+                 session_factory=None, safety_checker=None,
+                 safety_checker_enabled=None):
         self._model_dir = model_dir if model_dir is not None else model_path
         self._pipeline = pipeline if pipeline is not None else session
         self._pipeline_factory = pipeline_factory or session_factory
         self._generator_factory = generator_factory
+        # Safety policy: explicit constructor param wins, else env at call
+        # time, else ON. safety_checker_enabled is an alias for safety_checker.
+        if safety_checker is not None and safety_checker_enabled is not None:
+            if _parse_safety_value(safety_checker, "safety_checker param") != \
+                    _parse_safety_value(safety_checker_enabled, "safety_checker_enabled param"):
+                raise ValueError("conflicting safety_checker and safety_checker_enabled params")
+        _explicit = safety_checker if safety_checker is not None else safety_checker_enabled
+        self._safety_checker = (
+            None if _explicit is None
+            else _parse_safety_value(_explicit, "safety_checker param")
+        )
         self._sha256_cache: str | None = None
         self._sha256_done = False
         if pipeline is not None or pipeline_factory is not None or session is not None \
@@ -278,6 +416,13 @@ class SdInpaintProvider:
         path, _ = _resolve(self._model_dir)
         return path.name if path is not None else None
 
+    def _safety_enabled(self) -> bool:
+        return resolve_safety_checker_enabled(self._safety_checker)
+
+    @property
+    def safety_checker_enabled(self) -> bool:
+        return self._safety_enabled()
+
     def _make_generator(self, seed: int):
         if self._generator_factory is not None:
             return self._generator_factory(seed)
@@ -301,7 +446,7 @@ class SdInpaintProvider:
                 arg = path
             t0 = time.perf_counter()
             pipe = _call_factory(self._pipeline_factory, arg)
-            _configure_pipeline(pipe)
+            _configure_pipeline(pipe, self._safety_enabled())
             return pipe, True, float((time.perf_counter() - t0) * 1000.0)
         if not _is_diffusers_dir(path):
             raise FileNotFoundError(_missing_reason(
@@ -333,7 +478,7 @@ class SdInpaintProvider:
                     str(path), torch_dtype=torch.float16, local_files_only=True,
                     variant="fp16", use_safetensors=True,
                 )
-            _configure_pipeline(pipe)
+            _configure_pipeline(pipe, self._safety_enabled())
         except RuntimeError:
             raise
         except Exception as exc:
@@ -365,6 +510,9 @@ class SdInpaintProvider:
 
         img = _as_uint8_bgr(image)
         m = to_bool_mask(mask, img.shape[:2])
+        # Resolved per call: constructor param > env > ON. Invalid env raises
+        # ValueError here (fail loudly; never silently toggle checking).
+        safety_enabled = self._safety_enabled()
         metrics: dict = {
             "provider": PROVIDER_ID,
             "provider_id": PROVIDER_ID,
@@ -378,7 +526,16 @@ class SdInpaintProvider:
             "crop_box": None,
             "model_input_size": [0, 0],
             "inference_ms": 0.0,
+            "safety_checker": "enabled" if safety_enabled else "disabled",
+            # False = checked and clean; None = not checked (checker off).
+            "nsfw_detected": False if safety_enabled else None,
         }
+        if not safety_enabled:
+            metrics["safety_checker_warning"] = (
+                "safety checker disabled by explicit policy "
+                "(safety_checker param or SEMENT_SD_SAFETY_CHECKER=off); "
+                "output was not safety-checked"
+            )
         if not m.any():
             return img.copy(), None, metrics
 
@@ -410,6 +567,9 @@ class SdInpaintProvider:
                 raise RuntimeError(f"sd-inpaint: pipeline load failed: {exc}") from exc
             if load_ms is not None:
                 metrics["load_ms"] = float(load_ms)
+            # Injected pipelines skip _configure_pipeline in _load_pipeline;
+            # apply the policy here too (idempotent for loaded pipelines).
+            _apply_safety_setting(pipe, safety_enabled)
 
             generator = self._make_generator(seed)
             t0 = time.perf_counter()
@@ -429,7 +589,28 @@ class SdInpaintProvider:
                 raise RuntimeError(f"sd-inpaint inference failed: {exc}") from exc
             metrics["inference_ms"] = float((time.perf_counter() - t0) * 1000.0)
 
+            flags = _extract_nsfw_flags(result)
+            if safety_enabled and flags and any(flags):
+                # diffusers blackens flagged output; never return that frame.
+                # Raising here fails the engine preview with no commit/pending.
+                raise SafetyCheckerBlockedError(
+                    "generation blocked by safety checker "
+                    f"(nsfw_content_detected={flags}); refusing to return the "
+                    "checker-blackened frame as a candidate"
+                )
+            if safety_enabled:
+                metrics["nsfw_detected"] = bool(flags and any(flags))
+
             out_rgb = _output_rgb(result)
+            out_mean = float(out_rgb.mean()) if out_rgb.size else 0.0
+            if out_mean < BLACK_FRAME_MEAN_THRESHOLD:
+                # Unflagged near-black crop: broken generator, not a block.
+                # Distinct from SafetyCheckerBlockedError so the two stay separable.
+                raise RuntimeError(
+                    "sd-inpaint: generator returned black frame "
+                    f"(output crop mean {out_mean:.4f} < {BLACK_FRAME_MEAN_THRESHOLD} "
+                    "on 0-255 scale); treating as provider failure, not a candidate"
+                )
             back_bgr = cv2.resize(
                 cv2.cvtColor(out_rgb, cv2.COLOR_RGB2BGR), (cw, ch),
                 interpolation=cv2.INTER_LINEAR)
