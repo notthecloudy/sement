@@ -51,6 +51,31 @@ from .store import (
     verify_manifest as _verify_manifest,
 )
 
+
+def _evict_provider_from_session(provider_id: str) -> None:
+    """Best-effort session eviction after a provider call failure (ADR-0009).
+
+    Looks the manager up on the registry module at call time so a swapped
+    default manager (tests) is honoured. Never masks the original error.
+    """
+    try:
+        from . import registry as _registry
+
+        manager = getattr(_registry, "default_session_manager", None)
+        if manager is not None:
+            manager.evict(canonical_provider_id(str(provider_id)))
+    except Exception:
+        pass
+
+
+@contextmanager
+def _evict_on_provider_error(provider_id: str):
+    try:
+        yield
+    except BaseException:
+        _evict_provider_from_session(provider_id)
+        raise
+
 OP_ALIASES = {
     "recolour": "color", "recolor": "color", "colour": "color", "color": "color",
     "warp": "warp", "stretch": "warp",
@@ -500,6 +525,7 @@ class Engine:
         if provider is not None:
             pid = str(getattr(getattr(provider, "info", None), "id", None) or pid)
         pid = canonical_provider_id(str(pid))
+        via_registry = provider is None
         if provider is None:
             info = get_provider_info(pid)
             if info is None or info.status != "available" or info.kind != "segment":
@@ -510,7 +536,11 @@ class Engine:
                 raise ProviderMissingError(f"provider {pid!r} unavailable: {reason}")
 
         image = self.current_array()
-        items = provider.segment(image, label_list, threshold=float(threshold))
+        if via_registry:
+            with _evict_on_provider_error(pid):
+                items = provider.segment(image, label_list, threshold=float(threshold))
+        else:
+            items = provider.segment(image, label_list, threshold=float(threshold))
         if items is None:
             items = []
 
@@ -922,7 +952,8 @@ class Engine:
                     raise ProviderMissingError(f"provider 'lama-onnx' unavailable: {reason}")
                 fill_params = dict(params)
                 fill_params.setdefault("kind", self.manifest.source.kind)
-                candidate, _, metrics = provider.inpaint(image, mask, fill_params)
+                with _evict_on_provider_error("lama-onnx"):
+                    candidate, _, metrics = provider.inpaint(image, mask, fill_params)
             elif plan.provider_id == "sd-inpaint":
                 provider = get_provider("sd-inpaint")
                 if provider is None:
@@ -933,7 +964,8 @@ class Engine:
                 fill_params.setdefault("kind", self.manifest.source.kind)
                 if plan.seed is not None:
                     fill_params.setdefault("seed", plan.seed)
-                candidate, _, metrics = provider.inpaint(image, mask, fill_params)
+                with _evict_on_provider_error("sd-inpaint"):
+                    candidate, _, metrics = provider.inpaint(image, mask, fill_params)
             else:
                 candidate, _, metrics = inpaint_classical(image, mask, params)
             affected_raw = mask

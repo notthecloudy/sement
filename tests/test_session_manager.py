@@ -165,6 +165,83 @@ def test_get_provider_delegates_to_default_manager(monkeypatch):
     assert made[0].unloaded is True
 
 
+class _FlakySegmentProvider:
+    """First segment() call overall explodes; fresh instances succeed."""
+
+    def __init__(self, made, state):
+        self.info = ProviderInfo(id="grounding-sam", kind="segment", version="1",
+                                 licence_spdx="Apache-2.0", vram_estimate_mb=1100,
+                                 status="available")
+        self.unloaded = False
+        self._state = state
+        made.append(self)
+
+    def segment(self, image, labels, threshold=0.25):
+        self._state["calls"] += 1
+        if self._state["calls"] == 1:
+            raise RuntimeError("segment exploded")
+        import cv2
+        import numpy as np
+        from types import SimpleNamespace
+
+        from sement.schema import Confidence, Provenance
+
+        mask = np.zeros(image.shape[:2], dtype=np.uint8)
+        mask[4:20, 4:20] = 255
+        ok, enc = cv2.imencode(".png", mask)
+        assert ok
+        return [SimpleNamespace(
+            label=labels[0], mask=mask, mask_bytes=enc.tobytes(),
+            bbox=[4, 4, 20, 20],
+            confidence=Confidence(detection=0.9, label=None, mask_iou_pred=0.9),
+            character_id=None,
+            provenance=Provenance(source="model", provider_id="grounding-sam",
+                                  provider_version="1", params_hash="ph"))]
+
+    def unload(self):
+        self.unloaded = True
+
+
+def test_engine_analyse_provider_exception_evicts_session(shirt_project, monkeypatch):
+    import sement.engine as engine_mod
+
+    engine = shirt_project["engine"]
+    made = []
+    state = {"calls": 0}
+
+    def info_fn(pid):
+        return ProviderInfo(id="grounding-sam", kind="segment", version="1",
+                            licence_spdx="Apache-2.0", vram_estimate_mb=1100,
+                            status="available")
+
+    mgr = ProviderSessionManager(
+        budget_mb=6144, info_fn=info_fn,
+        factory_fn=lambda pid: _FlakySegmentProvider(made, state))
+    monkeypatch.setattr(registry, "default_session_manager", mgr)
+    monkeypatch.setattr(engine_mod, "get_provider_info", info_fn)
+    # engine.get_provider is the real registry function: it delegates to the
+    # (patched) default manager, so instances flow through its cache.
+
+    before = engine.manifest.model_dump(mode="json")
+    try:
+        with pytest.raises(RuntimeError, match="segment exploded"):
+            engine.analyse(["hair"], provider_id="grounding-sam")
+        # ADR-0009: exception evicts the cache entry, original error intact
+        assert mgr.cached_ids() == []
+        assert made[0].unloaded is True
+        # no project mutation on the failure path
+        assert engine.manifest.model_dump(mode="json") == before
+
+        result = engine.analyse(["hair"], provider_id="grounding-sam")
+        assert [p.prompt for p in result["proposals"]] == ["hair"]
+        assert len(made) == 2  # fresh instance instantiated after eviction
+        # success does not evict
+        assert mgr.cached_ids() == ["grounding-sam"]
+        assert made[1].unloaded is False
+    finally:
+        mgr.reset_all()
+
+
 def test_sd_estimate_is_2160_peak():
     from sement.providers.sd_inpaint import VRAM_ESTIMATE_MB, sd_provider_info
 
