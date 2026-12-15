@@ -22,6 +22,8 @@ Supersedes the Phase-1 M1–M6 draft in [../implementation-roadmap.md](../implem
 
 ## M1 — Manual editor, engine-complete (no shell yet)
 
+**Status: COMPLETE (verified 2026-12-15).** Commits 0179501, 2052d2a, eb9ed2f, 64f1113 + docs commit. Suite: 189 passed, 3 env-gated skipped. See docs/production/milestones/M1-report.md. Exit criteria met: mask ops + accept/revalidate + R4 surface landed; per-category manual demo preserves pixels outside affected (outside_diff 0); degraded structural paths remain behind confirm gate.
+
 **Scope.** In-engine manual mask ops (R9: brush/polygon/lasso/grow/feather/invert/combine as engine ops); accept/correct flow end-to-end (R1/R2/R6: `accept_proposal`, `revalidate_region`); recolour + classical/LaMa fill preview→commit→undo→export at full fidelity; structural preview behind the degraded gate (warp previews exist, degraded ones blocked without confirm); affected breakdown on previews (R4) incl. outside-diff-or-explicit-null; actor/plan_hash on ops (R5); pixel-art manual-only path verified (banner is UI, engine side = SD refusal already demonstrated).
 
 **Files/components.** `engine.py` mask-op module, `ops/color.py` (reuse), warp→TransformProvider extraction begins, MCP tools (`accept_proposal`, `revalidate_region`, affected fields), CLI (`accept`, `revalidate`).
