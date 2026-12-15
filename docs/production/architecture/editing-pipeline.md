@@ -7,12 +7,13 @@ segmentation-results) and current code `src/sement/engine.py`,
 
 Runtime posture (all production lanes): Python 3.12 engine retained. Rust only
 for the Tauri shell and future PyO3 accelerator crates behind the same op
-functions, when a profile trigger fires (pixel ops >30% runtime after numpy
-optimisation, single-binary distribution, large-resolution mask bottleneck),
-with golden-output parity tests. No Rust core: verified 2026-12-15 there is no
-maintained Rust SAM2/Grounding-DINO stack and no Rust SD-inpaint stack fit for
-this product (candle SD inpaint is example-grade; burn has no SD; tract is
-txt2img-only). See ADR-0003.
+functions, when the ADR-0004 quantified trigger fires (a single op ≥50–100ms
+and ≥3× faster in Rust, or profiled ops collectively >30% of end-to-end
+runtime after the session-cache fix), with golden byte-parity tests or it does
+not merge. No Rust core: verified 2026-12-15 there is no maintained Rust
+SAM2/Grounding-DINO stack and no Rust SD-inpaint stack fit for this product
+(candle SD inpaint is example-grade; burn has no SD; tract is txt2img-only).
+See ADR-0004 (narrows ADR-0003 §3).
 
 ## 1. Governing rules
 

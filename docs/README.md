@@ -87,6 +87,20 @@ Status key: `current` = describes landed code · `measured` = numbers from E1/E2
 | [production/technical-debt.md](production/technical-debt.md) | Known PoC shortcuts from actual code | current |
 | [production/implementation-roadmap.md](production/implementation-roadmap.md) | Milestones M1–M6 gated by E1/E2/E3, exit criteria | pending-E1/E2 |
 
+## Production Architecture (target)
+
+Branch `production-architecture`: foundations set (M0–M4) superseding the Phase-1 drafts above. Binding evidence: [validation-2/report.md](validation-2/report.md).
+
+| Doc | Purpose | Status |
+|---|---|---|
+| [production/architecture/overview.md](production/architecture/overview.md) | Purpose, evidence summary, system + dependency diagrams, design principles, worked data-flow | target |
+| [production/architecture/requirements.md](production/architecture/requirements.md) | FR/NFR catalogue (M0–M4) + traceability matrix | target |
+| [production/architecture/system-boundaries.md](production/architecture/system-boundaries.md) | Engine/shell/frontend/MCP/SDK boundaries, trust + process diagrams, single-writer lock | target |
+| [production/architecture/domain-model.md](production/architecture/domain-model.md) | Entities, lifecycles, invariants, identity rules, confidence policy, schema-v2 example | target |
+| [production/architecture/region-and-structure-model.md](production/architecture/region-and-structure-model.md) | Schema-v2 field table, relations, merge/split/invert lineage, v1 migration map | target |
+| [decisions/ADR-0004-language-runtime-strategy.md](decisions/ADR-0004-language-runtime-strategy.md) | Python 3.12 retained; Rust = Tauri supervisor / triggered PyO3 only; desktop spike gate (Electron shell-only fallback) | accepted (conditional §3) |
+| [decisions/ADR-0005-region-model-v2.md](decisions/ADR-0005-region-model-v2.md) | Flat regions + relations, proposal lifecycle, immutable masks, no score gating | accepted (target) |
+
 ## Validation 2
 
 Branch `validation-2`: GT segmentation eval, structural benchmark, confidence calibration, SD safety, dataset + licensing. Master: [validation-2/report.md](validation-2/report.md).

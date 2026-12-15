@@ -30,7 +30,7 @@ Decisive factors, in order: (1) licence compatibility with Apache-2.0 distributi
 | tract (Rust ONNX) | txt2img-only scope found; no inpaint chain | **Rejected** |
 | ONNX Runtime (Rust bindings) | RC-grade bindings found | **Rejected for v1** — Python side already carries ort; Rust bindings add risk without removing the sidecar |
 
-Engine-language conclusion unchanged from ADR-0003: Python-first engine; Rust appears only as (a) the desktop supervisor shell and (b) a future PyO3 accelerator behind existing op functions if a measured trigger fires (pixel ops >30% of runtime post-numpy, single-binary requirement, or large-res mask bottleneck). No Rust engine rewrite is scheduled.
+Engine-language conclusion per ADR-0004 (narrows ADR-0003 §3): Python-first engine; Rust appears only as (a) the desktop supervisor shell and (b) a future PyO3 accelerator behind existing op functions if the quantified trigger fires (single op ≥50–100ms and ≥3× faster in Rust, or profiled ops collectively >30% of end-to-end runtime after the session-cache fix; golden byte-parity required). No Rust engine rewrite is scheduled.
 
 ## 3. Image I/O
 
