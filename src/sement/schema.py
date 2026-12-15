@@ -49,6 +49,26 @@ class InvalidRegionError(SementError, ValueError):
     code = "E_INVALID_REGION"
 
 
+class OffCanvasError(SementError, ValueError):
+    code = "E_OFF_CANVAS"
+
+
+class DegradedConfirmRequiredError(SementError):
+    code = "E_DEGRADED_CONFIRM_REQUIRED"
+
+
+class ProjectLockedError(SementError):
+    code = "E_PROJECT_LOCKED"
+
+
+class ProjectCorruptError(SementError):
+    code = "E_PROJECT_CORRUPT"
+
+
+class ImageTooLargeError(SementError, ValueError):
+    code = "E_IMAGE_TOO_LARGE"
+
+
 # Code-named aliases: the exception classes themselves, so both
 # `pytest.raises(E_NO_TARGET)` and `exc.code == "E_NO_TARGET"` work.
 E_NO_TARGET = NoTargetError
@@ -57,12 +77,23 @@ E_STALE_PLAN = StalePlanError
 E_PROVIDER_MISSING = ProviderMissingError
 E_PROVIDER_FAILED = ProviderFailedError
 E_LOW_CONFIDENCE = LowConfidenceError
+E_INVALID_REGION = InvalidRegionError
+E_OFF_CANVAS = OffCanvasError
+E_DEGRADED_CONFIRM_REQUIRED = DegradedConfirmRequiredError
+E_PROJECT_LOCKED = ProjectLockedError
+E_PROJECT_CORRUPT = ProjectCorruptError
+E_IMAGE_TOO_LARGE = ImageTooLargeError
 NoTarget = NoTargetError
 Ambiguous = AmbiguousError
 StalePlan = StalePlanError
 ProviderMissing = ProviderMissingError
 ProviderFailed = ProviderFailedError
 LowConfidence = LowConfidenceError
+OffCanvas = OffCanvasError
+DegradedConfirmRequired = DegradedConfirmRequiredError
+ProjectLocked = ProjectLockedError
+ProjectCorrupt = ProjectCorruptError
+ImageTooLarge = ImageTooLargeError
 
 SEED_LABELS: set[str] = {
     "shirt", "t-shirt", "tshirt", "blouse", "top", "tank top", "sweater", "hoodie",
@@ -106,6 +137,7 @@ class Source(_Model):
     height: int
     kind: str = "photo"
     rights_note: str = ""
+    clean_plate_blob: str | None = None
 
 
 class Character(_Model):
@@ -142,13 +174,26 @@ class Provenance(_Model):
     provider_version: str = "1"
     params_hash: str = ""
     op_id: str | None = None
+    prompt: str | None = None
+    source_head_op: int | None = None
+    source_image_hash: str | None = None
+    proposal_id: str | None = None
+    accepted_by: str | None = None
+
+
+RegionStatus = Literal["proposal", "accepted", "rejected", "superseded"]
+RegionScope = Literal["character", "scene"]
 
 
 class Region(_Model):
     id: str
     character_id: str | None = None
-    label: str
+    label: str | None = None
     custom: bool = False
+    status: RegionStatus = "accepted"
+    scope: RegionScope = "character"
+    derived_from: list[str] = Field(default_factory=list)
+    geometry_head_op: int | None = None
     mask_blob: str
     bbox: list[int] = Field(default_factory=list)
     depth_rank: int = 0
@@ -158,6 +203,34 @@ class Region(_Model):
     appearance: Appearance | None = None
     stale: bool = False
     provenance: Provenance = Field(default_factory=Provenance)
+
+
+class Proposal(_Model):
+    """Region-shaped draft produced by analyse(); never an op target.
+
+    ``label`` stays None until acceptance; ``prompt`` carries the
+    suggested label the draft was segmented for.
+    """
+
+    id: str
+    label: str | None = None
+    prompt: str = ""
+    character_id: str | None = None
+    scope: RegionScope = "character"
+    status: RegionStatus = "proposal"
+    derived_from: list[str] = Field(default_factory=list)
+    mask_blob: str
+    bbox: list[int] = Field(default_factory=list)
+    confidence: Confidence = Field(default_factory=Confidence)
+    appearance: Appearance | None = None
+    provenance: Provenance = Field(default_factory=Provenance)
+    source_head_op: int = -1
+    source_sha256: str = ""
+    # compat caches (mirrors Region fields readers may consult)
+    custom: bool = False
+    stale: bool = False
+    depth_rank: int = 0
+    visible: bool = True
 
 
 class Landmark(_Model):
@@ -171,7 +244,7 @@ class Landmark(_Model):
 
 
 class Relation(_Model):
-    type: Literal["PART_OF", "OCCLUDES"]
+    type: Literal["PART_OF", "OCCLUDES", "DERIVED_FROM", "SUPERSEDES"]
     from_: str = Field(..., alias="from")
     to: str
 
@@ -197,14 +270,25 @@ class OpRecord(_Model):
     index: int
     type: str
     plan_hash: str = ""
+    op_id: str | None = None
+    parent_id: str | None = None
+    parent_hash: str = ""
+    op_hash: str = ""
+    catalogue_op: str = ""
+    region_id: str | None = None
     input_blob: str | None = None
     output_blob: str | None = None
     affected_blob: str | None = None
     uncertainty_blob: str | None = None
+    stage_blobs: dict[str, Any] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
     seed: int | None = None
+    actor: str = "user"
+    confirm_degraded: bool = False
     providers_used: list[str] = Field(default_factory=list)
     degraded: bool = False
+    degraded_reasons: list[str] = Field(default_factory=list)
+    endpoint_error_px: float | None = None
     metrics: dict[str, Any] = Field(default_factory=dict)
     ts: str = ""
 
@@ -226,16 +310,19 @@ class OpRecord(_Model):
 
 
 class ProjectManifest(_Model):
-    schema_version: int = 1
+    schema_version: int = 2
     project_id: str
     source: Source
     characters: list[Character] = Field(default_factory=list)
     regions: list[Region] = Field(default_factory=list)
+    proposals: list[Proposal] = Field(default_factory=list)
     landmarks: list[Landmark] = Field(default_factory=list)
     relations: list[Relation] = Field(default_factory=list)
     analyses: list[dict[str, Any]] = Field(default_factory=list)
     ops: list[OpRecord] = Field(default_factory=list)
     head_op: int = -1
+    head_op_id: str | None = None
+    head_op_hash: str | None = None
 
 
 Manifest = ProjectManifest

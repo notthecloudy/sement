@@ -285,7 +285,7 @@ def run_stage(engine: Engine, request: dict):
     t0 = time.perf_counter()
     plan = engine.build_plan(request)
     result = engine.execute_plan(plan)
-    engine.commit(result)
+    engine.commit(result, confirm_degraded=True)
     dt = time.perf_counter() - t0
     return result, dt
 

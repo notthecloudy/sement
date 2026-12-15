@@ -330,7 +330,8 @@ def _execute_once(case, base_dir):
         }
         plan = engine.build_plan(request)
         result = engine.execute_plan(plan)
-        engine.commit(result)
+        # Harness commits measured cases as-is; degraded flags stay in metrics.
+        engine.commit(result, confirm_degraded=True)
         output_bytes = engine.current_image_bytes()
         output_arr = engine.current_array()
         if result.affected_blob:

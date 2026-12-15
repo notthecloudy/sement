@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,10 +24,13 @@ from .schema import (
     Appearance,
     Character,
     Confidence,
+    DegradedConfirmRequiredError,
     InvalidRegionError,
-    LowConfidenceError,
     NoTargetError,
+    OffCanvasError,
+    OpRecord,
     ProjectManifest,
+    Proposal,
     Provenance,
     ProviderFailedError,
     ProviderMissingError,
@@ -34,7 +38,18 @@ from .schema import (
     StalePlanError,
     is_custom_label,
 )
-from .store import CASStore, init_project, load_project, save_project
+from .store import (
+    CASStore,
+    ProjectLock,
+    _atomic_write_bytes,
+    gc_manifest as _gc_manifest,
+    genesis_hash,
+    init_project,
+    load_project,
+    op_record_hash,
+    save_project,
+    verify_manifest as _verify_manifest,
+)
 
 OP_ALIASES = {
     "recolour": "color", "recolor": "color", "colour": "color", "color": "color",
@@ -48,7 +63,6 @@ PROVIDER_KINDS = {
     "fill": {"classical-telea", "lama-onnx", "sd-inpaint", "inpaint"},
 }
 DEFAULT_FEATHER = {"color": 2.0, "warp": 3.0, "fill": 2.0}
-CONFIDENCE_GATE = 0.45
 
 
 def _req_get(req, *names, default=None):
@@ -107,7 +121,6 @@ class PlanRequest:
     character_id: str | None = None
     label: str | None = None
     params: dict[str, Any] = field(default_factory=dict)
-    confirm_low_confidence: bool = False
     provider_id: str | None = None
     seed: int | None = None
 
@@ -121,7 +134,6 @@ class Plan:
     label: str | None
     params: dict[str, Any]
     provider_id: str
-    confirm_low_confidence: bool
     seed: int | None
     head_op: int
     input_blob: str
@@ -143,13 +155,12 @@ class Plan:
     def from_dict(cls, d: dict) -> "Plan":
         fields = {k: d[k] for k in (
             "plan_id", "op_type", "region_id", "character_id", "label", "params",
-            "provider_id", "confirm_low_confidence", "seed", "head_op",
+            "provider_id", "seed", "head_op",
             "input_blob", "plan_hash",
         ) if k in d}
         fields.setdefault("op_type", d.get("type", ""))
         fields.setdefault("params", {})
         fields.setdefault("provider_id", "")
-        fields.setdefault("confirm_low_confidence", False)
         fields.setdefault("head_op", -1)
         fields.setdefault("input_blob", "")
         fields.setdefault("plan_hash", d.get("plan_id", ""))
@@ -163,7 +174,6 @@ class Plan:
             "region_id": self.region_id, "character_id": self.character_id,
             "label": self.label, "params": self.params,
             "provider_id": self.provider_id,
-            "confirm_low_confidence": self.confirm_low_confidence,
             "seed": self.seed, "head_op": self.head_op,
             "input_blob": self.input_blob, "plan_hash": self.plan_hash,
             "affected_fraction": self.affected_fraction,
@@ -190,6 +200,8 @@ class Result:
     degraded: bool
     actual_provider: str
     providers_used: list[str] = field(default_factory=list)
+    confirm_degraded: bool = False
+    actor: str = "user"
 
     @property
     def type(self) -> str:
@@ -217,6 +229,8 @@ class Result:
             "metrics": self.metrics, "degraded": self.degraded,
             "actual_provider": self.actual_provider,
             "providers_used": self.providers_used or [self.actual_provider],
+            "confirm_degraded": bool(self.confirm_degraded),
+            "actor": self.actor,
         }
 
     @classmethod
@@ -239,14 +253,98 @@ class Result:
             degraded=bool(d.get("degraded", False)),
             actual_provider=d.get("actual_provider", ""),
             providers_used=d.get("providers_used") or [],
+            confirm_degraded=bool(d.get("confirm_degraded", False)),
+            actor=str(d.get("actor") or "user"),
         )
+
+
+class _AnalyseResult(list):
+    """Proposals list with dict-style access for legacy callers.
+
+    ``result["regions"]``/``["provider"]``/``["warnings"]``/``["analysis"]``
+    keep working while iteration/indexing yields Proposal objects.
+    """
+
+    def __init__(self, proposals, meta: dict):
+        super().__init__(proposals)
+        self._meta = meta
+        self.warnings = meta.get("warnings", [])
+        self.provider_id = meta.get("provider_id")
+        self.analysis = meta.get("analysis")
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return self._meta[key]
+        return super().__getitem__(key)
+
+    def get(self, key, default=None):
+        if isinstance(key, str):
+            return self._meta.get(key, default)
+        return default
+
+
+def _point_xy(value) -> tuple[float, float] | None:
+    if isinstance(value, dict) and "x" in value and "y" in value:
+        try:
+            return float(value["x"]), float(value["y"])
+        except (TypeError, ValueError):
+            return None
+    if isinstance(value, (list, tuple)) and len(value) >= 2:
+        try:
+            return float(value[0]), float(value[1])
+        except (TypeError, ValueError):
+            return None
+    return None
 
 
 class Engine:
     def __init__(self, project_dir: str | Path, manifest: ProjectManifest | None = None):
         self.project_dir = Path(project_dir)
         self.store = CASStore(self.project_dir)
+        self._lock_depth = 0
+        self._lock_handle: ProjectLock | None = None
         self.manifest = manifest if manifest is not None else load_project(self.project_dir)
+        self._migrate_legacy_pending()
+
+    # --- single-writer lock (reentrant per Engine instance) ---
+    @contextmanager
+    def _locked(self):
+        if self._lock_depth > 0:
+            self._lock_depth += 1
+            try:
+                yield self
+            finally:
+                self._lock_depth -= 1
+            return
+        handle = ProjectLock(self.project_dir).acquire()
+        self._lock_handle = handle
+        self._lock_depth = 1
+        try:
+            yield self
+        finally:
+            self._lock_depth = 0
+            self._lock_handle = None
+            handle.release()
+
+    def locked(self):
+        """Context manager holding the project writer lock (for tests/callers)."""
+        return self._locked()
+
+    def lock(self):
+        return self._locked()
+
+    def acquire_lock(self) -> None:
+        if self._lock_depth == 0:
+            self._lock_handle = ProjectLock(self.project_dir).acquire()
+        self._lock_depth += 1
+
+    def release_lock(self) -> None:
+        if self._lock_depth <= 0:
+            return
+        self._lock_depth -= 1
+        if self._lock_depth == 0 and self._lock_handle is not None:
+            self._lock_handle.release()
+            self._lock_handle = None
 
     # --- construction / persistence ---
     @classmethod
@@ -261,12 +359,43 @@ class Engine:
     def head_op(self) -> int:
         return self.manifest.head_op
 
+    def _sync_head_fields(self) -> None:
+        head = None
+        if 0 <= self.manifest.head_op < len(self.manifest.ops):
+            head = self.manifest.ops[self.manifest.head_op]
+        self.manifest.head_op_id = head.op_id if head else None
+        self.manifest.head_op_hash = (
+            head.op_hash if head and head.op_hash
+            else genesis_hash(self.manifest.project_id)
+        )
+
     def save(self) -> None:
-        save_project(self.project_dir, self.manifest)
+        with self._locked():
+            self._sync_head_fields()
+            save_project(self.project_dir, self.manifest)
 
     def reload(self) -> "Engine":
         self.manifest = load_project(self.project_dir)
         return self
+
+    def verify(self) -> dict:
+        # Verify on-disk state (DB authoritative), not cached memory.
+        manifest = load_project(self.project_dir)
+        return _verify_manifest(
+            self.project_dir, manifest, self._load_pending_records()
+        )
+
+    def gc(self, dry_run: bool = True) -> dict:
+        if dry_run:
+            return _gc_manifest(
+                self.project_dir, self.manifest,
+                self._load_pending_records(), dry_run=True,
+            )
+        with self._locked():
+            return _gc_manifest(
+                self.project_dir, self.manifest,
+                self._load_pending_records(), dry_run=False,
+            )
 
     # --- images ---
     def current_image_bytes(self) -> bytes:
@@ -293,42 +422,72 @@ class Engine:
                 return r
         return None
 
+    def get_proposal(self, proposal_id: str) -> Proposal | None:
+        for p in self.manifest.proposals:
+            if p.id == proposal_id:
+                return p
+        return None
+
+    def _ensure_character(self, character_id: str | None = None,
+                          bbox=None) -> Character:
+        if character_id:
+            for c in self.manifest.characters:
+                if c.id == character_id:
+                    return c
+            char = Character(
+                id=character_id, label="character",
+                bbox=list(bbox) if bbox else [],
+            )
+            self.manifest.characters.append(char)
+            return char
+        if self.manifest.characters:
+            return self.manifest.characters[0]
+        char = Character(
+            id=uuid.uuid4().hex, label="character",
+            bbox=list(bbox) if bbox else [],
+        )
+        self.manifest.characters.append(char)
+        return char
+
     # --- import masks ---
     def import_masks(self, masks_json) -> list[Region]:
-        image = self.current_array()
-        provider = ManualProvider()
-        existing = [r.id for r in self.manifest.regions]
-        regions = provider.import_masks(
-            masks_json, store=self.store, image=image,
-            existing_ids=existing, start_index=len(existing) + 1,
-        )
-        char_ids = {c.id for c in self.manifest.characters}
-        new_chars: dict[str, Character] = {}
-        for r in regions:
-            if r.character_id and r.character_id not in char_ids and r.character_id not in new_chars:
-                new_chars[r.character_id] = Character(id=r.character_id, label=r.character_id, bbox=list(r.bbox))
-            elif r.character_id in new_chars and r.bbox:
-                c = new_chars[r.character_id]
-                if c.bbox:
-                    c.bbox = [min(c.bbox[0], r.bbox[0]), min(c.bbox[1], r.bbox[1]),
-                              max(c.bbox[2], r.bbox[2]), max(c.bbox[3], r.bbox[3])]
-        self.manifest.characters.extend(new_chars.values())
-        self.manifest.regions.extend(regions)
-        self.save()
-        return regions
+        with self._locked():
+            image = self.current_array()
+            provider = ManualProvider()
+            existing = [r.id for r in self.manifest.regions]
+            regions = provider.import_masks(
+                masks_json, store=self.store, image=image,
+                existing_ids=existing, start_index=len(existing) + 1,
+            )
+            for r in regions:
+                char = self._ensure_character(r.character_id, bbox=r.bbox)
+                r.character_id = char.id
+                r.status = "accepted"
+                r.scope = "character"
+                r.derived_from = []
+                r.geometry_head_op = self.manifest.head_op
+                r.stale = False
+            self.manifest.regions.extend(regions)
+            self.save()
+            return regions
 
     import_masks_json = import_masks
 
-    # --- ML analysis (segment provider -> regions) ---
+    # --- ML analysis (segment provider -> proposals only) ---
     def analyse(self, labels=None, provider_id=None, threshold=0.25,
                 provider=None, **kwargs):
-        """Run a segment provider on the head image; replace regions with result.
+        """Run a segment provider on the head image; append Proposal drafts.
 
-        Single-figure assumption: all new regions attach to the first
-        character (created if none). Previous regions are snapshotted in the
-        analyses record, so replacing them stays recoverable via CAS blobs.
-        Raises ProviderMissingError before any writes when unavailable.
+        Proposals never touch accepted regions. Scores are stored raw
+        (label confidence forced None); detection < 0.35 yields a warning
+        string only. Raises ProviderMissingError before any writes when
+        unavailable.
         """
+        with self._locked():
+            return self._analyse_locked(labels, provider_id, threshold, provider, **kwargs)
+
+    def _analyse_locked(self, labels=None, provider_id=None, threshold=0.25,
+                        provider=None, **kwargs):
         if labels is None:
             labels = kwargs.get("prompts") or kwargs.get("prompt")
         if isinstance(labels, str):
@@ -355,118 +514,163 @@ class Engine:
         if items is None:
             items = []
 
-        existing_char = self.manifest.characters[0] if self.manifest.characters else None
-        char_id = existing_char.id if existing_char else f"character-{uuid.uuid4().hex[:12]}"
+        head_blob = self._head_blob()
+        source_head_op = self.manifest.head_op
+        proposals: list[Proposal] = []
+        warnings: list[str] = []
 
-        regions: list[Region] = []
-        used: set[str] = set()
-        for i, item in enumerate(items):
+        for item in items:
+            appearance = None
             if isinstance(item, Region):
-                region = item
-                if region.mask_blob and self.store.exists(region.mask_blob):
-                    try:
-                        mask = self.region_mask(region, image.shape[:2])
-                        if mask.any():
-                            region.appearance = Appearance(
-                                **compute_appearance(image, mask.astype(np.uint8) * 255))
-                    except Exception:
-                        pass
+                if not item.mask_blob or not self.store.exists(item.mask_blob):
+                    continue
+                try:
+                    mask = decode_mask(
+                        self.store.get_bytes(item.mask_blob), image.shape[:2])
+                    if not mask.any():
+                        continue
+                    appearance = item.appearance or Appearance(
+                        **compute_appearance(image, mask.astype(np.uint8) * 255))
+                except Exception:
+                    appearance = item.appearance
+                prompt = str(item.label or "")
+                bbox = list(item.bbox)
+                mask_blob = item.mask_blob
+                character_id = item.character_id
+                conf = item.confidence.model_copy(deep=True) if item.confidence else Confidence()
+                base_prov = item.provenance
             elif hasattr(item, "mask_bytes") and hasattr(item, "label"):
                 mask_u8 = np.asarray(item.mask)
                 if mask_u8.ndim == 3:
                     mask_u8 = mask_u8[:, :, 0]
                 if not (mask_u8 > 0).any():
                     continue
-                blob = self.store.put_bytes(bytes(item.mask_bytes))
+                mask_blob = self.store.put_bytes(bytes(item.mask_bytes))
                 bbox = [int(v) for v in (item.bbox or [])]
                 if len(bbox) != 4:
                     ys, xs = np.where(mask_u8 > 0)
                     bbox = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
-                prov = getattr(item, "provenance", None) or Provenance(
-                    source="model", provider_id=pid, provider_version="1",
-                    params_hash=hashlib.sha256(bytes(item.mask_bytes)).hexdigest(),
-                )
-                region = Region(
-                    id=getattr(item, "region_id", None) or f"region-{i + 1}",
-                    character_id=char_id,
-                    label=str(item.label),
-                    custom=is_custom_label(str(item.label)),
-                    mask_blob=blob,
-                    bbox=bbox,
-                    depth_rank=0,
-                    visible=True,
-                    occluded_by=[],
-                    confidence=getattr(item, "confidence", None) or Confidence(),
-                    appearance=Appearance(**compute_appearance(image, mask_u8)),
-                    stale=False,
-                    provenance=prov,
-                )
+                prompt = str(item.label)
+                character_id = getattr(item, "character_id", None)
+                conf = getattr(item, "confidence", None) or Confidence()
+                conf = conf.model_copy(deep=True) if hasattr(conf, "model_copy") else Confidence(**dict(conf))
+                base_prov = getattr(item, "provenance", None)
+                try:
+                    appearance = Appearance(**compute_appearance(image, mask_u8))
+                except Exception:
+                    appearance = None
             else:
                 continue
-            region.character_id = char_id
-            region.stale = False
-            rid = region.id
-            if rid in used:
-                suffix = 1
-                while f"{rid}-{suffix}" in used:
-                    suffix += 1
-                rid = f"{rid}-{suffix}"
-                region.id = rid
-            used.add(rid)
-            regions.append(region)
 
-        warnings: list[str] = []
-        created_labels = {r.label for r in regions}
-        for lab in label_list:
-            if lab not in created_labels and lab.rstrip(".") not in created_labels:
+            conf.label = None  # new drafts never alias label == detection
+            if conf.detection is not None and conf.detection < 0.35:
                 warnings.append(
-                    f"label {lab!r} produced no region (below threshold or empty mask)")
-        if regions:
+                    f"low detection confidence {conf.detection:.2f} (<0.35) "
+                    f"for {prompt!r}: expect manual correction")
+            prov = (base_prov.model_copy(deep=True) if isinstance(base_prov, Provenance)
+                    else Provenance())
+            prov.source = "model"
+            prov.provider_id = pid
+            prov.provider_version = prov.provider_version or "1"
+            if not prov.params_hash:
+                prov.params_hash = hashlib.sha256(mask_blob.encode()).hexdigest()
+            prov.prompt = prompt
+            prov.source_head_op = source_head_op
+            prov.source_image_hash = head_blob
+            proposals.append(
+                Proposal(
+                    id=uuid.uuid4().hex,
+                    label=None,
+                    prompt=prompt,
+                    character_id=character_id,
+                    scope="character",
+                    status="proposal",
+                    derived_from=[],
+                    mask_blob=mask_blob,
+                    bbox=bbox,
+                    confidence=conf,
+                    appearance=appearance,
+                    provenance=prov,
+                    source_head_op=source_head_op,
+                    source_sha256=head_blob,
+                    custom=is_custom_label(prompt),
+                )
+            )
+
+        created = {p.prompt for p in proposals}
+        for lab in label_list:
+            if lab not in created and lab.rstrip(".") not in created:
+                warnings.append(
+                    f"label {lab!r} produced no proposal (below threshold or empty mask)")
+        if proposals:
             warnings.append(
-                "single-figure assumption: all regions attached to the first character")
-
-        union_bbox: list[int] = []
-        if regions:
-            union_bbox = [
-                min(r.bbox[0] for r in regions if r.bbox),
-                min(r.bbox[1] for r in regions if r.bbox),
-                max(r.bbox[2] for r in regions if r.bbox),
-                max(r.bbox[3] for r in regions if r.bbox),
-            ] if all(r.bbox for r in regions) else list(regions[0].bbox)
-
-        previous = self.manifest.regions
-        if existing_char is not None:
-            if union_bbox:
-                existing_char.bbox = union_bbox
-        elif regions:
-            self.manifest.characters.append(
-                Character(id=char_id, label="character", bbox=union_bbox))
-            existing_char = self.manifest.characters[-1]
+                "single-figure assumption: proposals are drafts for the first character")
 
         record = {
             "provider_id": pid,
             "labels": label_list,
-            "region_ids": [r.id for r in regions],
+            "proposal_ids": [p.id for p in proposals],
+            "region_ids": [p.id for p in proposals],
             "ts": datetime.now(timezone.utc).isoformat(),
             "threshold": float(threshold),
-            "character_id": char_id if regions else None,
-            "regions": [r.model_dump(by_alias=True, mode="json") for r in regions],
-            "replaced_regions": [r.model_dump(by_alias=True, mode="json") for r in previous],
             "warnings": warnings,
         }
-        self.manifest.regions = regions
+        self.manifest.proposals.extend(proposals)
         self.manifest.analyses.append(record)
         self.save()
-        return {
+        meta = {
             "provider": pid,
             "provider_id": pid,
             "labels": label_list,
-            "regions": regions,
-            "region_ids": [r.id for r in regions],
+            "proposals": list(proposals),
+            "regions": list(proposals),
+            "proposal_ids": [p.id for p in proposals],
+            "region_ids": [p.id for p in proposals],
             "warnings": warnings,
             "analysis": record,
-            "character_id": char_id if regions else None,
+            "character_id": proposals[0].character_id if proposals else None,
         }
+        return _AnalyseResult(proposals, meta)
+
+    def accept_proposal(self, proposal_id, label=None, actor="user") -> Region:
+        with self._locked():
+            proposal = self.get_proposal(str(proposal_id))
+            if proposal is None or proposal.status != "proposal":
+                raise InvalidRegionError(
+                    f"no pending proposal with id {proposal_id!r}")
+            if proposal.scope == "scene":
+                scope = "scene"
+                character_id = None
+            else:
+                scope = "character"
+                char = self._ensure_character(
+                    proposal.character_id, bbox=proposal.bbox)
+                character_id = char.id
+            region_label = label or proposal.prompt
+            prov = proposal.provenance.model_copy(deep=True)
+            prov.source = "ai-proposal"
+            prov.proposal_id = proposal.id
+            prov.accepted_by = actor
+            region = Region(
+                id=uuid.uuid4().hex,
+                character_id=character_id,
+                label=region_label,
+                custom=is_custom_label(region_label),
+                status="accepted",
+                scope=scope,
+                derived_from=[proposal.id],
+                geometry_head_op=self.manifest.head_op,
+                mask_blob=proposal.mask_blob,
+                bbox=list(proposal.bbox),
+                confidence=proposal.confidence.model_copy(deep=True),
+                appearance=proposal.appearance.model_copy(deep=True) if proposal.appearance else None,
+                stale=False,
+                provenance=prov,
+            )
+            proposal.status = "accepted"
+            self.manifest.regions.append(region)
+            self.save()
+            return region
 
     analyze = analyse
 
@@ -490,18 +694,35 @@ class Engine:
         if region_id:
             region = self.get_region(str(region_id))
             if region is None:
+                if self.get_proposal(str(region_id)) is not None:
+                    raise InvalidRegionError(
+                        f"id {region_id!r} is a proposal, not an accepted region")
                 raise NoTargetError(f"no region with id {region_id!r}")
+            if region.status != "accepted":
+                raise InvalidRegionError(
+                    f"region {region.id!r} has status {region.status!r}; "
+                    "only accepted regions are op targets")
             return region
         if character_id is None and label is None:
             raise NoTargetError("selector needs region_id, or character_id/label")
         matches = []
         for r in self.manifest.regions:
+            if r.status != "accepted":
+                continue
             if character_id is not None and r.character_id != character_id:
                 continue
-            if label is not None and r.label.strip().lower() != str(label).strip().lower():
+            if label is not None and (r.label or "").strip().lower() != str(label).strip().lower():
                 continue
             matches.append(r)
         if not matches:
+            # A label/id that exists only as a proposal is invalid, not absent.
+            if label is not None:
+                for p in self.manifest.proposals:
+                    cand = p.label or p.prompt or ""
+                    if cand.strip().lower() == str(label).strip().lower():
+                        raise InvalidRegionError(
+                            f"label {label!r} exists only as a proposal; "
+                            "accept it before using it as a target")
             raise NoTargetError(
                 f"no region matches character_id={character_id!r} label={label!r}"
             )
@@ -510,6 +731,19 @@ class Engine:
                 f"{len(matches)} regions match selector; use --region to disambiguate"
             )
         return matches[0]
+
+    def _validate_warp_on_canvas(self, params: dict) -> None:
+        width = self.manifest.source.width
+        height = self.manifest.source.height
+        for key in ("anchor", "tip", "target_tip"):
+            pt = _point_xy(params.get(key))
+            if pt is None:
+                continue
+            x, y = pt
+            if not (0 <= x < width and 0 <= y < height):
+                raise OffCanvasError(
+                    f"warp {key}=({x}, {y}) is outside the canvas "
+                    f"({width}x{height}); refusing instead of clamping")
 
     def build_plan(self, request, head_state=None, **kwargs) -> Plan:
         if kwargs:
@@ -521,7 +755,6 @@ class Engine:
                     "op": request.op, "region_id": request.region_id,
                     "character_id": request.character_id, "label": request.label,
                     "params": request.params,
-                    "confirm_low_confidence": request.confirm_low_confidence,
                     "provider_id": request.provider_id, "seed": request.seed,
                 }
             merged.update(kwargs)
@@ -548,16 +781,6 @@ class Engine:
         if region.stale:
             raise StalePlanError(f"region {region.id!r} is stale; re-import its mask first")
 
-        confirm = bool(_req_get(request, "confirm_low_confidence", "confirm", default=False))
-        conf = region.confidence
-        vals = [conf.detection, conf.label]
-        if not confirm and not all(v is None for v in vals):
-            if any(v is not None and v < CONFIDENCE_GATE for v in vals):
-                raise LowConfidenceError(
-                    f"region {region.id!r} confidence below {CONFIDENCE_GATE} "
-                    f"(detection={conf.detection}, label={conf.label}); pass confirm_low_confidence"
-                )
-
         params: dict[str, Any] = {}
         raw_params = _req_get(request, "params", "parameters", default=None)
         if isinstance(raw_params, dict):
@@ -573,6 +796,9 @@ class Engine:
                 params[key] = v
         if "feather_px" not in params:
             params["feather_px"] = DEFAULT_FEATHER[op_type]
+
+        if op_type == "warp":
+            self._validate_warp_on_canvas(params)
 
         provider_id = str(
             _req_get(request, "provider_id", "provider", default=None)
@@ -628,7 +854,6 @@ class Engine:
             label=region.label,
             params=params,
             provider_id=provider_id,
-            confirm_low_confidence=confirm,
             seed=seed,
             head_op=self.manifest.head_op,
             input_blob=input_blob,
@@ -643,7 +868,6 @@ class Engine:
         return self.build_plan({
             "op": "color", "region_id": region_id, "character_id": character_id,
             "label": label, "provider_id": kw.pop("provider_id", None),
-            "confirm_low_confidence": kw.pop("confirm_low_confidence", False),
             "seed": kw.pop("seed", None),
             "params": {"target_hex": target_hex, "strength": strength, "feather_px": feather_px},
         }, **kw)
@@ -664,8 +888,14 @@ class Engine:
         region = self.get_region(plan.region_id)
         if region is None:
             raise NoTargetError(f"region {plan.region_id!r} no longer exists")
+        if region.status != "accepted":
+            raise InvalidRegionError(
+                f"region {region.id!r} has status {region.status!r}; "
+                "only accepted regions are op targets")
         if region.stale:
             raise StalePlanError(f"region {region.id!r} is stale")
+        if plan.op_type == "warp":
+            self._validate_warp_on_canvas(plan.params)
 
         image = self.current_array()
         shape = image.shape[:2]
@@ -758,154 +988,303 @@ class Engine:
     def preview(self, request, head_state=None, **kwargs) -> Result:
         return self.execute_plan(self.build_plan(request, head_state, **kwargs))
 
-    # --- pending (cross-invocation previews) ---
+    # --- pending (per-result records under pending/) ---
+    @property
+    def pending_dir(self) -> Path:
+        return self.project_dir / "pending"
+
     @property
     def pending_path(self) -> Path:
-        return self.project_dir / "pending.json"
+        return self.pending_dir
+
+    def _pending_file(self, result_id: str) -> Path:
+        return self.pending_dir / f"{result_id}.json"
+
+    def _migrate_legacy_pending(self) -> None:
+        legacy = self.project_dir / "pending.json"
+        if not legacy.exists():
+            return
+        if self.pending_dir.is_dir() and any(self.pending_dir.glob("*.json")):
+            return
+        try:
+            data = json.loads(legacy.read_text())
+        except (OSError, json.JSONDecodeError):
+            return
+        if not isinstance(data, dict) or not data:
+            return
+        written: list[Path] = []
+        try:
+            self.pending_dir.mkdir(parents=True, exist_ok=True)
+            for result_id, record in data.items():
+                if not isinstance(record, dict):
+                    continue
+                rec = dict(record)
+                rec.setdefault("result_id", str(result_id))
+                path = self._pending_file(str(result_id))
+                _atomic_write_bytes(
+                    path,
+                    (json.dumps(rec, indent=2, sort_keys=True) + "\n").encode(),
+                )
+                written.append(path)
+        except OSError:
+            return
+        if written:
+            try:
+                legacy.unlink()
+            except OSError:
+                pass
+
+    def _load_pending_records(self) -> list[dict]:
+        self._migrate_legacy_pending()
+        out: list[dict] = []
+        if self.pending_dir.is_dir():
+            for p in sorted(self.pending_dir.glob("*.json")):
+                try:
+                    data = json.loads(p.read_text())
+                except (OSError, json.JSONDecodeError):
+                    continue
+                if isinstance(data, dict):
+                    out.append(data)
+        return out
 
     def _load_pending(self) -> dict:
-        if not self.pending_path.exists():
-            return {}
-        try:
-            data = json.loads(self.pending_path.read_text())
-        except json.JSONDecodeError:
-            return {}
-        return data if isinstance(data, dict) else {}
-
-    def _save_pending(self, pending: dict) -> None:
-        from .store import _atomic_write_bytes
-
-        if pending:
-            _atomic_write_bytes(
-                self.pending_path,
-                (json.dumps(pending, indent=2, sort_keys=True) + "\n").encode(),
-            )
-        else:
-            self.pending_path.unlink(missing_ok=True)
+        return {
+            str(rec.get("result_id")): rec
+            for rec in self._load_pending_records()
+            if rec.get("result_id")
+        }
 
     def save_pending(self, result: Result) -> str:
-        pending = self._load_pending()
-        pending[result.result_id] = result.to_dict()
-        self._save_pending(pending)
-        return result.result_id
+        with self._locked():
+            self._migrate_legacy_pending()
+            self.pending_dir.mkdir(parents=True, exist_ok=True)
+            _atomic_write_bytes(
+                self._pending_file(result.result_id),
+                (json.dumps(result.to_dict(), indent=2, sort_keys=True) + "\n").encode(),
+            )
+            return result.result_id
 
     def load_pending(self, result_id: str) -> Result:
-        pending = self._load_pending()
-        if result_id not in pending:
+        self._migrate_legacy_pending()
+        path = self._pending_file(str(result_id))
+        if not path.exists():
             raise NoTargetError(f"no pending result {result_id!r}")
-        return Result.from_dict(pending[result_id])
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError) as exc:
+            raise NoTargetError(f"no pending result {result_id!r}") from exc
+        return Result.from_dict(data)
 
     def list_pending(self) -> list[dict]:
-        return list(self._load_pending().values())
+        return self._load_pending_records()
 
     def _drop_pending(self, result_id: str) -> None:
-        pending = self._load_pending()
-        if result_id in pending:
-            del pending[result_id]
-            self._save_pending(pending)
+        path = self._pending_file(str(result_id))
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        # keep pending_path.exists() False when empty (compat)
+        try:
+            if self.pending_dir.exists() and not any(self.pending_dir.iterdir()):
+                self.pending_dir.rmdir()
+        except OSError:
+            pass
 
     # --- commit / reject ---
-    def commit(self, result) -> Any:
+    def commit(self, result, confirm_degraded: bool = False, actor: str = "user") -> Any:
         if isinstance(result, dict):
             result = Result.from_dict(result)
-        if result.head_op != self.manifest.head_op:
-            raise StalePlanError(
-                f"result built at head_op={result.head_op}, project at head_op={self.manifest.head_op}"
+        with self._locked():
+            if result.head_op != self.manifest.head_op:
+                raise StalePlanError(
+                    f"result built at head_op={result.head_op}, project at head_op={self.manifest.head_op}"
+                )
+            degraded = bool(result.degraded or (result.metrics or {}).get("degraded"))
+            confirmed = bool(confirm_degraded or getattr(result, "confirm_degraded", False))
+            if degraded and not confirmed:
+                raise DegradedConfirmRequiredError(
+                    "degraded preview requires confirm_degraded=True to commit")
+            region_row = self.get_region(result.region_id)
+            if region_row is not None and region_row.status != "accepted":
+                raise InvalidRegionError(
+                    f"region {region_row.id!r} has status {region_row.status!r}")
+
+            head_before = (
+                self.manifest.ops[self.manifest.head_op]
+                if 0 <= self.manifest.head_op < len(self.manifest.ops) else None
             )
-        # commit-after-undo truncates the redo tail
-        del self.manifest.ops[self.manifest.head_op + 1:]
+            parent_id = head_before.op_id if head_before else None
+            parent_hash = (
+                head_before.op_hash if head_before and head_before.op_hash
+                else genesis_hash(self.manifest.project_id)
+            )
+            index = len(self.manifest.ops)
+            providers = result.providers_used or [result.actual_provider]
+            op = OpRecord(
+                index=index,
+                type=result.op_type,
+                plan_hash=result.plan_hash,
+                op_id=uuid.uuid4().hex,
+                parent_id=parent_id,
+                parent_hash=parent_hash,
+                op_hash="",
+                catalogue_op=result.op_type,
+                region_id=result.region_id,
+                input_blob=result.input_blob,
+                output_blob=result.preview_blob,
+                affected_blob=result.affected_blob,
+                uncertainty_blob=result.uncertainty_blob,
+                stage_blobs=({"holes": result.uncertainty_blob} if result.uncertainty_blob else {}),
+                params=dict(result.params),
+                seed=result.seed,
+                actor=actor,
+                confirm_degraded=confirmed,
+                providers_used=list(providers),
+                degraded=degraded,
+                metrics=result.metrics,
+                ts=datetime.now(timezone.utc).isoformat(),
+            )
+            op.op_hash = op_record_hash(op)
+            self.manifest.ops.append(op)
+            self.manifest.head_op = index
 
-        from .schema import OpRecord
-
-        index = len(self.manifest.ops)
-        op = OpRecord(
-            index=index,
-            type=result.op_type,
-            plan_hash=result.plan_hash,
-            input_blob=result.input_blob,
-            output_blob=result.preview_blob,
-            affected_blob=result.affected_blob,
-            uncertainty_blob=result.uncertainty_blob,
-            params=result.params,
-            seed=result.seed,
-            providers_used=result.providers_used or [result.actual_provider],
-            degraded=bool(result.degraded),
-            metrics=result.metrics,
-            ts=datetime.now(timezone.utc).isoformat(),
-        )
-        self.manifest.ops.append(op)
-        self.manifest.head_op = index
-
-        if result.op_type == "color":
-            region = self.get_region(result.region_id)
-            if region is not None:
-                region.stale = False
-                try:
-                    out_img = decode_image(self.store.get_bytes(result.preview_blob))
-                    shape = out_img.shape[:2]
-                    mask = self.region_mask(region, shape)
-                    if mask.any():
-                        region.appearance = Appearance(**compute_appearance(out_img, mask))
-                except Exception:
-                    pass  # appearance is advisory; commit itself must not fail
-        else:
-            # non-colour ops invalidate geometry/appearance of intersecting regions
-            if result.affected_blob:
-                try:
-                    affected = decode_mask(
-                        self.store.get_bytes(result.affected_blob),
-                        (self.manifest.source.height, self.manifest.source.width),
-                    )
-                    for region in self.manifest.regions:
-                        rm = self.region_mask(
-                            region,
+            if result.op_type == "color":
+                region = self.get_region(result.region_id)
+                if region is not None:
+                    # colour commits never touch stale/geometry flags
+                    try:
+                        out_img = decode_image(self.store.get_bytes(result.preview_blob))
+                        shape = out_img.shape[:2]
+                        mask = self.region_mask(region, shape)
+                        if mask.any():
+                            region.appearance = Appearance(**compute_appearance(out_img, mask))
+                    except Exception:
+                        pass  # appearance is advisory; commit itself must not fail
+            else:
+                # non-colour ops invalidate geometry of intersecting regions
+                if result.affected_blob:
+                    try:
+                        affected = decode_mask(
+                            self.store.get_bytes(result.affected_blob),
                             (self.manifest.source.height, self.manifest.source.width),
                         )
-                        if int((rm & affected).sum()) > 0:
-                            region.stale = True
+                        for region in self.manifest.regions:
+                            rm = self.region_mask(
+                                region,
+                                (self.manifest.source.height, self.manifest.source.width),
+                            )
+                            if int((rm & affected).sum()) > 0:
+                                region.stale = True
+                    except Exception:
+                        pass
+
+            try:
+                self.save()
+            except BaseException:
+                try:
+                    self.reload()
                 except Exception:
                     pass
-
-        self.save()
-        self._drop_pending(result.result_id)
-        return op
+                raise
+            self._drop_pending(result.result_id)
+            return op
 
     def reject(self, result) -> None:
-        """Discard a preview result: drop its unreferenced temp blobs + pending entry."""
+        """Discard one pending preview; delete only its now-unreferenced blobs."""
         if isinstance(result, (str,)):
             result = self.load_pending(result)
         elif isinstance(result, dict):
             result = Result.from_dict(result)
-        referenced: set[str] = {self.manifest.source.blob}
-        for r in self.manifest.regions:
-            referenced.add(r.mask_blob)
-        for op in self.manifest.ops:
-            for b in (op.input_blob, op.output_blob, op.affected_blob, op.uncertainty_blob):
-                if b:
-                    referenced.add(b)
-        for b in (result.preview_blob, result.candidate_blob,
-                  result.affected_blob, result.uncertainty_blob):
-            if b and b not in referenced:
-                self.store.delete(b)
-        self._drop_pending(result.result_id)
+        with self._locked():
+            self._drop_pending(result.result_id)
+            referenced: set[str] = {self.manifest.source.blob}
+            if self.manifest.source.clean_plate_blob:
+                referenced.add(self.manifest.source.clean_plate_blob)
+            for r in self.manifest.regions:
+                referenced.add(r.mask_blob)
+            for p in self.manifest.proposals:
+                referenced.add(p.mask_blob)
+            for op in self.manifest.ops:
+                for b in (op.input_blob, op.output_blob, op.affected_blob, op.uncertainty_blob):
+                    if b:
+                        referenced.add(b)
+                for b in (op.stage_blobs or {}).values():
+                    if b:
+                        referenced.add(str(b))
+            for rec in self._load_pending_records():
+                for key in ("preview_blob", "candidate_blob", "affected_blob", "uncertainty_blob"):
+                    v = rec.get(key)
+                    if v:
+                        referenced.add(str(v))
+            for b in (result.preview_blob, result.candidate_blob,
+                      result.affected_blob, result.uncertainty_blob):
+                if b and b not in referenced:
+                    self.store.delete(b)
+            # persist registry cleanup if referenced set changed is unnecessary:
+            # blobs table is rewritten on next save; files are GC's concern too.
 
     discard = reject
 
-    # --- history ---
-    def undo(self) -> int:
-        if self.manifest.head_op > -1:
-            self.manifest.head_op -= 1
-            self.save()
-        return self.manifest.head_op
+    # --- history (parent-linked head pointer) ---
+    def _head_record(self) -> OpRecord | None:
+        if 0 <= self.manifest.head_op < len(self.manifest.ops):
+            return self.manifest.ops[self.manifest.head_op]
+        return None
 
-    def redo(self) -> int:
-        if self.manifest.head_op < len(self.manifest.ops) - 1:
-            self.manifest.head_op += 1
-            self.save()
-        return self.manifest.head_op
+    def _index_of_op(self, op_id: str | None) -> int:
+        if op_id is None:
+            return -1
+        for op in self.manifest.ops:
+            if op.op_id == op_id:
+                return op.index
+        return -1
+
+    def undo(self) -> int:
+        with self._locked():
+            head = self._head_record()
+            if head is not None:
+                self.manifest.head_op = self._index_of_op(head.parent_id)
+                self.save()
+            return self.manifest.head_op
+
+    def redo(self, op_id=None) -> int:
+        with self._locked():
+            if op_id is not None:
+                if isinstance(op_id, int) and not isinstance(op_id, bool):
+                    target = op_id if 0 <= op_id < len(self.manifest.ops) else None
+                else:
+                    target = self._index_of_op(str(op_id))
+                    if target < 0:
+                        return self.manifest.head_op
+                if target != self.manifest.head_op:
+                    self.manifest.head_op = int(target)
+                    self.save()
+                return self.manifest.head_op
+            head = self._head_record()
+            head_id = head.op_id if head else None
+            children = [op for op in self.manifest.ops if op.parent_id == head_id]
+            # genesis children have parent_id None; head_id None matches them
+            if children:
+                target = max(children, key=lambda o: o.index)
+                self.manifest.head_op = target.index
+                self.save()
+            return self.manifest.head_op
 
     def history(self) -> list[dict]:
-        return [op.model_dump(by_alias=True, mode="json") for op in self.manifest.ops]
+        chain: list[OpRecord] = []
+        by_id = {op.op_id: op for op in self.manifest.ops if op.op_id}
+        cur = self._head_record()
+        seen: set[str] = set()
+        while cur is not None:
+            chain.append(cur)
+            if cur.op_id in seen:
+                break
+            if cur.op_id:
+                seen.add(cur.op_id)
+            cur = by_id.get(cur.parent_id) if cur.parent_id else None
+        chain.reverse()
+        return [op.model_dump(by_alias=True, mode="json") for op in chain]
 
 
 def create_project(project_dir, image_path, kind="photo", rights_note="") -> Engine:

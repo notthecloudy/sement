@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 
 from sement.engine import Engine, decode_image
-from sement.schema import LowConfidenceError
 
 
 def _recolour_req(engine, **over):
@@ -21,7 +20,8 @@ def test_preview_commit_undo_redo_reject_persist(shirt_project):
     engine = shirt_project["engine"]
     project = shirt_project["project"]
     region = engine.manifest.regions[0]
-    assert region.confidence.detection is None  # manual import: null confidences pass gate
+    assert region.confidence.detection is None  # manual import: null confidences
+    assert region.status == "accepted"
 
     manifest_bytes_before = (project / "manifest.json").read_bytes()
     result = engine.preview(_recolour_req(engine))
@@ -83,17 +83,17 @@ def test_no_target_and_ambiguous(shirt_project, tmp_path):
     assert ei.value.code == "E_AMBIGUOUS"
 
 
-def test_low_confidence_gate(shirt_project):
+def test_confidence_does_not_gate_accepted_region(shirt_project):
+    # CONFIDENCE_GATE removed: scores are stored/displayed only; an accepted
+    # region plans fine regardless of detection/label values.
     engine = shirt_project["engine"]
     region = engine.manifest.regions[0]
     region.confidence.detection = 0.2
     region.confidence.label = 0.9
     engine.save()
-    with pytest.raises(LowConfidenceError) as ei:
-        engine.build_plan(_recolour_req(engine))
-    assert ei.value.code == "E_LOW_CONFIDENCE"
-    plan = engine.build_plan(_recolour_req(engine, confirm_low_confidence=True))
+    plan = engine.build_plan(_recolour_req(engine))
     assert plan.region_id == region.id
+    assert not hasattr(plan, "confirm_low_confidence")
 
 
 def test_stale_plan_rejected(shirt_project):
@@ -107,7 +107,7 @@ def test_stale_plan_rejected(shirt_project):
     assert ei.value.code == "E_STALE_PLAN"
 
 
-def test_commit_after_undo_truncates(shirt_project):
+def test_commit_after_undo_keeps_orphan_rows(shirt_project):
     engine = shirt_project["engine"]
     r1 = engine.preview(_recolour_req(engine))
     engine.commit(r1)
@@ -116,10 +116,17 @@ def test_commit_after_undo_truncates(shirt_project):
     req["params"] = {"target_hex": "#00B000", "strength": 1.0, "feather_px": 2}
     r2 = engine.preview(req)
     engine.commit(r2)
-    assert len(engine.manifest.ops) == 1
-    assert engine.manifest.head_op == 0
-    assert engine.manifest.ops[0].params["target_hex"] == "#00B000"
-    assert engine.redo() == 0
+    # No truncation: redo-tail row is retained as an orphan branch.
+    assert len(engine.manifest.ops) == 2
+    assert engine.manifest.head_op == 1
+    assert engine.manifest.ops[0].params["target_hex"] == "#8B0000"
+    assert engine.manifest.ops[1].params["target_hex"] == "#00B000"
+    assert engine.manifest.ops[1].parent_id is None
+    assert engine.manifest.ops[1].op_hash
+    assert engine.current_image() == engine.store.get_bytes(r2.preview_blob)
+    # redo at branch tip is a no-op; undo returns to genesis (parent of both)
+    assert engine.redo() == 1
+    assert engine.undo() == -1
 
 
 def test_fill_marks_stale_and_degraded(shirt_project):
@@ -128,7 +135,16 @@ def test_fill_marks_stale_and_degraded(shirt_project):
     result = engine.preview({"op": "fill", "region_id": region.id,
                              "params": {"feather_px": 0}})
     assert result.degraded is True
-    engine.commit(result)
+    # Degraded commits are blocked without explicit confirmation.
+    with pytest.raises(Exception) as ei:
+        engine.commit(result)
+    assert ei.value.code == "E_DEGRADED_CONFIRM_REQUIRED"
+    assert engine.manifest.head_op == -1
+    assert engine.manifest.ops == []
+    engine.commit(result, confirm_degraded=True)
+    op = engine.manifest.ops[-1]
+    assert op.confirm_degraded is True and op.actor == "user"
+    assert op.parent_id is None and op.parent_hash and op.op_hash
     assert engine.get_region(region.id).stale is True
     with pytest.raises(Exception) as ei:
         engine.build_plan({"op": "color", "region_id": region.id,
