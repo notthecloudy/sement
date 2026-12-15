@@ -1,0 +1,1891 @@
+[
+  {
+    "id": "B1",
+    "category": "render3d",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/B1/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/B1/masks/leg_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/B1/masks/leg_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/B1/masks/arm_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/B1/masks/arm_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/B1/masks/upper_clothing.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B1/masks/head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/B1/masks/hair.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hat",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hat",
+        "mask": "validation/data/programmatic/B1/masks/hat.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/B1/clean_plate.png",
+    "gt_method": "blender_material_override_pass",
+    "notes": "Humanoid standing, arms down, hat accessory. Soft shadows on ground plane. GT method: material-override pass (unique emission colour per part, Raw view transform, nearest-palette decode; decode_confusion_px=3213, union_vs_silhouette_mismatch_px=1686)."
+  },
+  {
+    "id": "B2",
+    "category": "render3d",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/B2/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/B2/masks/leg_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/B2/masks/leg_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/B2/masks/arm_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/B2/masks/arm_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/B2/masks/upper_clothing.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B2/masks/head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/B2/masks/hair.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "medium",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/B2/clean_plate.png",
+    "gt_method": "blender_material_override_pass",
+    "notes": "Humanoid walking stride, right arm raised and bent at the elbow, long hair. GT method: material-override pass (unique emission colour per part, Raw view transform, nearest-palette decode; decode_confusion_px=2873, union_vs_silhouette_mismatch_px=1375)."
+  },
+  {
+    "id": "B3",
+    "category": "render3d",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/B3/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/B3/masks/leg_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/B3/masks/leg_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/B3/masks/arm_left.png",
+        "visible_fraction": 0.1909,
+        "occluded_by": [
+          "upper_clothing",
+          "prop"
+        ]
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/B3/masks/arm_right.png",
+        "visible_fraction": 0.6976,
+        "occluded_by": [
+          "leg_right",
+          "upper_clothing",
+          "prop"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/B3/masks/upper_clothing.png",
+        "visible_fraction": 0.3001,
+        "occluded_by": [
+          "arm_right",
+          "head",
+          "prop"
+        ]
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B3/masks/head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/B3/masks/hair.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "prop",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "prop",
+        "mask": "validation/data/programmatic/B3/masks/prop.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "hard",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/B3/clean_plate.png",
+    "gt_method": "blender_material_override_pass",
+    "notes": "Humanoid holding a box (prop) in front of the torso. Left forearm passes behind the box; torso and both arms are partly occluded by the prop. GT method: material-override pass (unique emission colour per part, Raw view transform, nearest-palette decode; decode_confusion_px=2995, union_vs_silhouette_mismatch_px=1431)."
+  },
+  {
+    "id": "B4",
+    "category": "render3d",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/B4/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "wing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "wing_far",
+        "mask": "validation/data/programmatic/B4/masks/wing_far.png",
+        "visible_fraction": 0.1367,
+        "occluded_by": [
+          "wing",
+          "body",
+          "head"
+        ]
+      },
+      {
+        "label": "wing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "wing_near",
+        "mask": "validation/data/programmatic/B4/masks/wing_near.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "tail",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "tail",
+        "mask": "validation/data/programmatic/B4/masks/tail.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_front_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_front_left",
+        "mask": "validation/data/programmatic/B4/masks/leg_front_left.png",
+        "visible_fraction": 0.7337,
+        "occluded_by": [
+          "wing",
+          "leg_front_right",
+          "body",
+          "head"
+        ]
+      },
+      {
+        "label": "leg_front_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_front_right",
+        "mask": "validation/data/programmatic/B4/masks/leg_front_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_back_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_back_left",
+        "mask": "validation/data/programmatic/B4/masks/leg_back_left.png",
+        "visible_fraction": 0.7171,
+        "occluded_by": [
+          "tail",
+          "body"
+        ]
+      },
+      {
+        "label": "leg_back_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_back_right",
+        "mask": "validation/data/programmatic/B4/masks/leg_back_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "body",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "body",
+        "mask": "validation/data/programmatic/B4/masks/body.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B4/masks/head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "horn",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "horn_1",
+        "mask": "validation/data/programmatic/B4/masks/horn_1.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "horn",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "horn_2",
+        "mask": "validation/data/programmatic/B4/masks/horn_2.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "ear",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "ear_far",
+        "mask": "validation/data/programmatic/B4/masks/ear_far.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "ear",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "ear_near",
+        "mask": "validation/data/programmatic/B4/masks/ear_near.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [
+      "wings",
+      "horns",
+      "tail"
+    ],
+    "difficulty": "medium",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/B4/clean_plate.png",
+    "gt_method": "blender_material_override_pass",
+    "notes": "Quadruped creature facing front-left: body, head with snout, horns x2, ears x2, wings x2 behind body, curled tail, legs x4 (far legs and far wing partly behind body). GT method: material-override pass (unique emission colour per part, Raw view transform, nearest-palette decode; decode_confusion_px=2291, union_vs_silhouette_mismatch_px=1052)."
+  },
+  {
+    "id": "B5",
+    "category": "render3d",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/B5/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/B5/masks/leg_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/B5/masks/leg_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/B5/masks/arm_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/B5/masks/arm_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/B5/masks/upper_clothing.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B5/masks/head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/B5/masks/hair.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "wing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "wing_left",
+        "mask": "validation/data/programmatic/B5/masks/wing_left.png",
+        "visible_fraction": 0.2304,
+        "occluded_by": [
+          "arm_left",
+          "upper_clothing",
+          "head",
+          "hair"
+        ]
+      },
+      {
+        "label": "wing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "wing_right",
+        "mask": "validation/data/programmatic/B5/masks/wing_right.png",
+        "visible_fraction": 0.5076,
+        "occluded_by": [
+          "arm_right",
+          "upper_clothing",
+          "head",
+          "hair",
+          "ear"
+        ]
+      },
+      {
+        "label": "tail",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "tail",
+        "mask": "validation/data/programmatic/B5/masks/tail.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "ear",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "ear_left",
+        "mask": "validation/data/programmatic/B5/masks/ear_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "ear",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "ear_right",
+        "mask": "validation/data/programmatic/B5/masks/ear_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [
+      "wings",
+      "tail",
+      "pointed_ears"
+    ],
+    "difficulty": "medium",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/B5/clean_plate.png",
+    "gt_method": "blender_material_override_pass",
+    "notes": "Fantasy humanoid with two back wings, curled tail with tuft, pointed ears and long hair. GT method: material-override pass (unique emission colour per part, Raw view transform, nearest-palette decode; decode_confusion_px=3198, union_vs_silhouette_mismatch_px=1435)."
+  },
+  {
+    "id": "B6",
+    "category": "render3d",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/B6/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 2,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/B6/masks/charA_leg_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/B6/masks/charA_leg_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/B6/masks/charA_arm_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/B6/masks/charA_arm_right.png",
+        "visible_fraction": 0.757,
+        "occluded_by": [
+          "charA:leg_right",
+          "charA:upper_clothing",
+          "charB:leg_right",
+          "charB:arm_left"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/B6/masks/charA_upper_clothing.png",
+        "visible_fraction": 0.8017,
+        "occluded_by": [
+          "charA:arm_left",
+          "charA:head",
+          "charB:arm_left"
+        ]
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B6/masks/charA_head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/B6/masks/charA_hair.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_left",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/B6/masks/charB_leg_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_right",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/B6/masks/charB_leg_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_left",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/B6/masks/charB_arm_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_right",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/B6/masks/charB_arm_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/B6/masks/charB_upper_clothing.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B6/masks/charB_head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hair",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/B6/masks/charB_hair.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "hard",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/B6/clean_plate.png",
+    "gt_method": "blender_material_override_pass",
+    "notes": "Two overlapping humanoids. charB (front) extends its left arm horizontally across charA's torso; charB torso/arm occlude charA's torso and right arm. GT method: material-override pass (unique emission colour per part, Raw view transform, nearest-palette decode; decode_confusion_px=4217, union_vs_silhouette_mismatch_px=2088)."
+  },
+  {
+    "id": "B7",
+    "category": "render3d",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/B7/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/B7/masks/leg_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/B7/masks/leg_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/B7/masks/arm_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/B7/masks/arm_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/B7/masks/upper_clothing.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B7/masks/head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/B7/masks/hair.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "medium",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/B7/clean_plate.png",
+    "gt_method": "blender_material_override_pass",
+    "notes": "Humanoid with right arm extended horizontally (structural lane pose), left hand on hip, wide stance. GT method: material-override pass (unique emission colour per part, Raw view transform, nearest-palette decode; decode_confusion_px=2211, union_vs_silhouette_mismatch_px=1240)."
+  },
+  {
+    "id": "B8",
+    "category": "render3d",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/B8/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/B8/masks/leg_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/B8/masks/leg_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/B8/masks/arm_left.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/B8/masks/arm_right.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/B8/masks/upper_clothing.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/B8/masks/head.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/B8/masks/hair.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      },
+      {
+        "label": "backpack",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "backpack",
+        "mask": "validation/data/programmatic/B8/masks/backpack.png",
+        "visible_fraction": null,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "medium",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/B8/clean_plate.png",
+    "gt_method": "blender_material_override_pass",
+    "notes": "Humanoid walking with left arm extended horizontally, backpack (peeking right of torso / above shoulders) and hair bun. GT method: material-override pass (unique emission colour per part, Raw view transform, nearest-palette decode; decode_confusion_px=2799, union_vs_silhouette_mismatch_px=1432)."
+  },
+  {
+    "id": "P1",
+    "category": "pixel_art",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/P1/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/P1/masks/leg_left.png",
+        "visible_fraction": 0.916,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/P1/masks/leg_right.png",
+        "visible_fraction": 0.916,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/P1/masks/arm_left.png",
+        "visible_fraction": 0.8889,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/P1/masks/arm_right.png",
+        "visible_fraction": 0.8816,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/P1/masks/upper_clothing.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/P1/masks/head.png",
+        "visible_fraction": 0.5378,
+        "occluded_by": [
+          "hair"
+        ]
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/P1/masks/hair.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/P1/clean_plate.png",
+    "gt_method": "layer_alpha_exact",
+    "notes": "Humanoid sprite, arms down. Native 64x96 grid upscaled NEAREST x8."
+  },
+  {
+    "id": "P2",
+    "category": "pixel_art",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/P2/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "tail",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "tail",
+        "mask": "validation/data/programmatic/P2/masks/tail.png",
+        "visible_fraction": 0.7558,
+        "occluded_by": [
+          "arm_right",
+          "body"
+        ]
+      },
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/P2/masks/leg_left.png",
+        "visible_fraction": 0.8054,
+        "occluded_by": [
+          "body"
+        ]
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/P2/masks/leg_right.png",
+        "visible_fraction": 0.8324,
+        "occluded_by": [
+          "body"
+        ]
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/P2/masks/arm_left.png",
+        "visible_fraction": 0.7982,
+        "occluded_by": [
+          "body"
+        ]
+      },
+      {
+        "label": "arm_middle",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_middle",
+        "mask": "validation/data/programmatic/P2/masks/arm_middle.png",
+        "visible_fraction": 0.9605,
+        "occluded_by": [
+          "body"
+        ]
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/P2/masks/arm_right.png",
+        "visible_fraction": 0.8571,
+        "occluded_by": [
+          "body"
+        ]
+      },
+      {
+        "label": "body",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "body",
+        "mask": "validation/data/programmatic/P2/masks/body.png",
+        "visible_fraction": 0.9748,
+        "occluded_by": [
+          "head"
+        ]
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/P2/masks/head.png",
+        "visible_fraction": 0.9182,
+        "occluded_by": [
+          "ear",
+          "horn"
+        ]
+      },
+      {
+        "label": "ear",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "ear_1",
+        "mask": "validation/data/programmatic/P2/masks/ear_1.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "horn",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "horn_1",
+        "mask": "validation/data/programmatic/P2/masks/horn_1.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [
+      "three_arms",
+      "tail",
+      "horn"
+    ],
+    "difficulty": "medium",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/P2/clean_plate.png",
+    "gt_method": "layer_alpha_exact",
+    "notes": "Creature sprite with three arms, tail and horn (unusual anatomy). Native 64x96 upscaled NEAREST x8."
+  },
+  {
+    "id": "P3",
+    "category": "pixel_art",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/P3/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/P3/masks/leg_left.png",
+        "visible_fraction": 0.712,
+        "occluded_by": [
+          "upper_clothing",
+          "prop"
+        ]
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/P3/masks/leg_right.png",
+        "visible_fraction": 0.844,
+        "occluded_by": [
+          "upper_clothing",
+          "arm_right",
+          "prop"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/P3/masks/upper_clothing.png",
+        "visible_fraction": 0.7812,
+        "occluded_by": [
+          "hair",
+          "arm_left",
+          "arm_right",
+          "prop"
+        ]
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/P3/masks/head.png",
+        "visible_fraction": 0.9286,
+        "occluded_by": [
+          "hair"
+        ]
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/P3/masks/hair.png",
+        "visible_fraction": 0.7333,
+        "occluded_by": [
+          "arm_left",
+          "arm_right",
+          "prop"
+        ]
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/P3/masks/arm_left.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/P3/masks/arm_right.png",
+        "visible_fraction": 0.8238,
+        "occluded_by": [
+          "prop"
+        ]
+      },
+      {
+        "label": "prop",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "prop",
+        "mask": "validation/data/programmatic/P3/masks/prop.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [
+      "oversized_hair"
+    ],
+    "difficulty": "hard",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/P3/clean_plate.png",
+    "gt_method": "layer_alpha_exact",
+    "notes": "Humanoid with oversized hair; sword prop drawn in front occludes torso and right arm. Native 64x96 upscaled NEAREST x8."
+  },
+  {
+    "id": "P4",
+    "category": "pixel_art",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/P4/image.png",
+    "width": 512,
+    "height": 768,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/P4/masks/leg_left.png",
+        "visible_fraction": 0.916,
+        "occluded_by": [
+          "upper_clothing",
+          "arm_left"
+        ]
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/P4/masks/leg_right.png",
+        "visible_fraction": 0.916,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/P4/masks/arm_right.png",
+        "visible_fraction": 0.8848,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/P4/masks/upper_clothing.png",
+        "visible_fraction": 0.8801,
+        "occluded_by": [
+          "arm_left"
+        ]
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/P4/masks/arm_left.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/P4/masks/head.png",
+        "visible_fraction": 0.7395,
+        "occluded_by": [
+          "hair"
+        ]
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/P4/masks/hair.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "medium",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/P4/clean_plate.png",
+    "gt_method": "layer_alpha_exact",
+    "notes": "Humanoid sprite with right arm extended horizontally (structural lane pose), left hand on hip, hair bun. Native 64x96 NEAREST x8."
+  },
+  {
+    "id": "F1",
+    "category": "illustration_flat",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/F1/image.png",
+    "width": 640,
+    "height": 960,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/F1/masks/leg_left.png",
+        "visible_fraction": 0.8806,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/F1/masks/leg_right.png",
+        "visible_fraction": 0.8806,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/F1/masks/arm_left.png",
+        "visible_fraction": 0.6764,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/F1/masks/arm_right.png",
+        "visible_fraction": 0.696,
+        "occluded_by": [
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/F1/masks/upper_clothing.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/F1/masks/head.png",
+        "visible_fraction": 0.7274,
+        "occluded_by": [
+          "hair",
+          "hat"
+        ]
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/F1/masks/hair.png",
+        "visible_fraction": 0.3795,
+        "occluded_by": [
+          "hat"
+        ]
+      },
+      {
+        "label": "hat",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hat",
+        "mask": "validation/data/programmatic/F1/masks/hat.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/F1/clean_plate.png",
+    "gt_method": "layer_alpha_exact",
+    "notes": "Flat vector humanoid, arms down, hat accessory (topmost layer)."
+  },
+  {
+    "id": "F2",
+    "category": "illustration_flat",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/F2/image.png",
+    "width": 640,
+    "height": 960,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/F2/masks/leg_left.png",
+        "visible_fraction": 0.7752,
+        "occluded_by": [
+          "arm_left",
+          "upper_clothing"
+        ]
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/F2/masks/leg_right.png",
+        "visible_fraction": 0.8806,
+        "occluded_by": [
+          "backpack",
+          "upper_clothing",
+          "arm_right"
+        ]
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/F2/masks/arm_left.png",
+        "visible_fraction": 0.3752,
+        "occluded_by": [
+          "upper_clothing",
+          "hair"
+        ]
+      },
+      {
+        "label": "backpack",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "backpack",
+        "mask": "validation/data/programmatic/F2/masks/backpack.png",
+        "visible_fraction": 0.2741,
+        "occluded_by": [
+          "upper_clothing",
+          "arm_right"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/F2/masks/upper_clothing.png",
+        "visible_fraction": 0.8349,
+        "occluded_by": [
+          "arm_right",
+          "hair"
+        ]
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/F2/masks/arm_right.png",
+        "visible_fraction": 0.9981,
+        "occluded_by": [
+          "hair"
+        ]
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/F2/masks/head.png",
+        "visible_fraction": 0.6665,
+        "occluded_by": [
+          "hair"
+        ]
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/F2/masks/hair.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "hard",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/F2/clean_plate.png",
+    "gt_method": "layer_alpha_exact",
+    "notes": "Flat humanoid occluded: left arm passes behind torso (hand reappears below torso hem), backpack behind torso peeking on viewer-right. Right arm bent in front of torso."
+  },
+  {
+    "id": "F3",
+    "category": "illustration_flat",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/F3/image.png",
+    "width": 640,
+    "height": 960,
+    "n_characters": 2,
+    "parts": [
+      {
+        "label": "leg_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/F3/masks/charA_leg_left.png",
+        "visible_fraction": 0.8806,
+        "occluded_by": [
+          "charA:upper_clothing"
+        ]
+      },
+      {
+        "label": "leg_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/F3/masks/charA_leg_right.png",
+        "visible_fraction": 0.6266,
+        "occluded_by": [
+          "charA:upper_clothing",
+          "charB:leg_left",
+          "charB:arm_left",
+          "charB:upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/F3/masks/charA_arm_left.png",
+        "visible_fraction": 0.6764,
+        "occluded_by": [
+          "charA:upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/F3/masks/charA_arm_right.png",
+        "visible_fraction": 0.3812,
+        "occluded_by": [
+          "charA:upper_clothing",
+          "charB:arm_left",
+          "charB:arm_right",
+          "charB:upper_clothing"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/F3/masks/charA_upper_clothing.png",
+        "visible_fraction": 0.6405,
+        "occluded_by": [
+          "charB:leg_left",
+          "charB:arm_left",
+          "charB:upper_clothing"
+        ]
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/F3/masks/charA_head.png",
+        "visible_fraction": 0.7274,
+        "occluded_by": [
+          "charA:hair"
+        ]
+      },
+      {
+        "label": "hair",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/F3/masks/charA_hair.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_left",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "leg_left",
+        "mask": "validation/data/programmatic/F3/masks/charB_leg_left.png",
+        "visible_fraction": 0.8806,
+        "occluded_by": [
+          "charB:upper_clothing"
+        ]
+      },
+      {
+        "label": "leg_right",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "leg_right",
+        "mask": "validation/data/programmatic/F3/masks/charB_leg_right.png",
+        "visible_fraction": 0.8806,
+        "occluded_by": [
+          "charB:upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_left",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "arm_left",
+        "mask": "validation/data/programmatic/F3/masks/charB_arm_left.png",
+        "visible_fraction": 0.6764,
+        "occluded_by": [
+          "charB:upper_clothing"
+        ]
+      },
+      {
+        "label": "arm_right",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "arm_right",
+        "mask": "validation/data/programmatic/F3/masks/charB_arm_right.png",
+        "visible_fraction": 0.696,
+        "occluded_by": [
+          "charB:upper_clothing"
+        ]
+      },
+      {
+        "label": "upper_clothing",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "upper_clothing",
+        "mask": "validation/data/programmatic/F3/masks/charB_upper_clothing.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/F3/masks/charB_head.png",
+        "visible_fraction": 0.7274,
+        "occluded_by": [
+          "charB:hair",
+          "charB:hat"
+        ]
+      },
+      {
+        "label": "hair",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "hair",
+        "mask": "validation/data/programmatic/F3/masks/charB_hair.png",
+        "visible_fraction": 0.3795,
+        "occluded_by": [
+          "charB:hat"
+        ]
+      },
+      {
+        "label": "hat",
+        "character_index": 1,
+        "character_id": "charB",
+        "part_id": "hat",
+        "mask": "validation/data/programmatic/F3/masks/charB_hat.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [],
+    "difficulty": "hard",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/F3/clean_plate.png",
+    "gt_method": "layer_alpha_exact",
+    "notes": "Two overlapping flat characters: charB (front, hat) occludes charA torso/legs and the middle of charA's horizontally extended arm."
+  },
+  {
+    "id": "F4",
+    "category": "illustration_flat",
+    "source": "project-generator validation/gen_programmatic.py (own work)",
+    "licence": "Apache-2.0 (project-generated asset)",
+    "image": "validation/data/programmatic/F4/image.png",
+    "width": 640,
+    "height": 960,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "wing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "wing_far",
+        "mask": "validation/data/programmatic/F4/masks/wing_far.png",
+        "visible_fraction": 0.8773,
+        "occluded_by": [
+          "body"
+        ]
+      },
+      {
+        "label": "tail",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "tail",
+        "mask": "validation/data/programmatic/F4/masks/tail.png",
+        "visible_fraction": 0.8443,
+        "occluded_by": [
+          "body"
+        ]
+      },
+      {
+        "label": "leg_back_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_back_left",
+        "mask": "validation/data/programmatic/F4/masks/leg_back_left.png",
+        "visible_fraction": 0.8539,
+        "occluded_by": [
+          "body",
+          "wing"
+        ]
+      },
+      {
+        "label": "leg_back_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_back_right",
+        "mask": "validation/data/programmatic/F4/masks/leg_back_right.png",
+        "visible_fraction": 0.9481,
+        "occluded_by": [
+          "body"
+        ]
+      },
+      {
+        "label": "body",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "body",
+        "mask": "validation/data/programmatic/F4/masks/body.png",
+        "visible_fraction": 0.5861,
+        "occluded_by": [
+          "wing",
+          "leg_front_left",
+          "leg_front_right",
+          "head"
+        ]
+      },
+      {
+        "label": "wing",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "wing_near",
+        "mask": "validation/data/programmatic/F4/masks/wing_near.png",
+        "visible_fraction": 0.9282,
+        "occluded_by": [
+          "leg_front_left",
+          "head"
+        ]
+      },
+      {
+        "label": "leg_front_left",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_front_left",
+        "mask": "validation/data/programmatic/F4/masks/leg_front_left.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "leg_front_right",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "leg_front_right",
+        "mask": "validation/data/programmatic/F4/masks/leg_front_right.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "head",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "head",
+        "mask": "validation/data/programmatic/F4/masks/head.png",
+        "visible_fraction": 0.984,
+        "occluded_by": [
+          "ear",
+          "ear",
+          "horn",
+          "horn"
+        ]
+      },
+      {
+        "label": "ear",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "ear_far",
+        "mask": "validation/data/programmatic/F4/masks/ear_far.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "ear",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "ear_near",
+        "mask": "validation/data/programmatic/F4/masks/ear_near.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "horn",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "horn_1",
+        "mask": "validation/data/programmatic/F4/masks/horn_1.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      },
+      {
+        "label": "horn",
+        "character_index": 0,
+        "character_id": "charA",
+        "part_id": "horn_2",
+        "mask": "validation/data/programmatic/F4/masks/horn_2.png",
+        "visible_fraction": 1.0,
+        "occluded_by": []
+      }
+    ],
+    "unusual_anatomy": [
+      "wings",
+      "tail",
+      "horns"
+    ],
+    "difficulty": "medium",
+    "annotation_status": "programmatic_exact",
+    "annotator": "deterministic generator (silhouette/material-override pass)",
+    "clean_plate": "validation/data/programmatic/F4/clean_plate.png",
+    "gt_method": "layer_alpha_exact",
+    "notes": "Flat creature: wings behind body, far legs behind body, horns and ears on head, curled tail with tuft."
+  }
+]
