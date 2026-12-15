@@ -1,0 +1,22 @@
+{
+  "sidecar": "desktop-spike/sidecar_rpc.py",
+  "method": "capabilities",
+  "startup_first_call_ms": 306.31,
+  "sequential": {
+    "n": 100,
+    "p50_ms": 0.224,
+    "p95_ms": 0.396,
+    "max_ms": 0.463,
+    "mean_ms": 0.244
+  },
+  "parallel_pipelined_20": {
+    "n": 20,
+    "p50_ms": 2.006,
+    "p95_ms": 3.438,
+    "max_ms": 3.596,
+    "mean_ms": 1.928
+  },
+  "parallel_note": "20 requests written then read on one pipe; latency measured from batch send to each reply (queueing included) - sidecar is single-threaded stdio",
+  "kill_restart_recovery": true,
+  "restart_first_call_ms": 318.58
+}

@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Spike default capability: main window only (custom write_log command is app-local, no plugin perms needed).","local":true,"windows":["main"],"permissions":["core:default"]}}
