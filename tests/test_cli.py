@@ -82,7 +82,7 @@ def test_cli_capabilities_honest(tmp_path, capsys):
     assert caps["manual"]["status"] == "available"
     assert caps["classical-telea"]["status"] == "available"
     assert caps["grounding-sam"]["status"] == "missing_weights"
-    assert caps["sd2-inpaint"]["status"] == "missing_weights"
+    assert caps["sd-inpaint"]["status"] == "missing_weights"
 
 
 def test_cli_coded_error_nonzero_json_stderr(tmp_path, capsys):

@@ -28,11 +28,6 @@ PROVIDERS: list[ProviderInfo] = [
                  vram_estimate_mb=0, status="available", reason=None),
     ProviderInfo(id="core-warp", kind="warp", version="1", licence_spdx="Apache-2.0",
                  vram_estimate_mb=0, status="available", reason=None),
-    ProviderInfo(
-        id="sd2-inpaint", kind="inpaint", version="0", licence_spdx="OpenRAIL-M",
-        vram_estimate_mb=0, status="missing_weights",
-        reason="weights not installed; ML inpainters are out of scope for the deterministic core",
-    ),
     # Computed at import; capabilities()/get_provider_info() recompute them fresh
     # (env SEMENT_LAMA_MODEL / SEMENT_SD_INPAINT_MODEL may change after import).
     lama_provider_info(),
