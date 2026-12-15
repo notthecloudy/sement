@@ -1,0 +1,893 @@
+[
+  {
+    "id": "coco_val2017_000000002532",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000002532.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000002532.jpg (id=2532) http://farm8.staticflickr.com/7044/6955126303_8c9b7e2a32_z.jpg",
+    "local_file": "000000002532.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000002532.jpg",
+    "sha256": "fc017f5308d348bdb6011f2312b10853ccd780a4a7369f48774ef67f499f2e77",
+    "width": 480,
+    "height": 640,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/2532/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/2532/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.0557; seg_area_frac=0.0174; aspect_bucket=portrait",
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 2532,
+    "coco_licence_id": 3,
+    "flickr_url": "http://farm8.staticflickr.com/7044/6955126303_8c9b7e2a32_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000002532.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000000872",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000000872.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000000872.jpg (id=872) http://farm9.staticflickr.com/8447/7805810128_605424213d_z.jpg",
+    "local_file": "000000000872.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000000872.jpg",
+    "sha256": "c2aa138ee3a59b057a7ba6fc5a6a18e62af531aa7dab78a7bfd33c1cd7e55eb6",
+    "width": 621,
+    "height": 640,
+    "n_characters": 2,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/872/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/872/instance_1.png",
+        "character_index": 1
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/872/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.6571; seg_area_frac=0.1858; aspect_bucket=square",
+    "unusual_anatomy": [],
+    "difficulty": "medium",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 872,
+    "coco_licence_id": 4,
+    "flickr_url": "http://farm9.staticflickr.com/8447/7805810128_605424213d_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000000872.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000000785",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000000785.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000000785.jpg (id=785) http://farm8.staticflickr.com/7015/6795644157_f019453ae7_z.jpg",
+    "local_file": "000000000785.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000000785.jpg",
+    "sha256": "83981537a7baeafbeb9c8cb67b3484dc26433f574b3685d021fa537e277e4726",
+    "width": 640,
+    "height": 425,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/785/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/785/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.2787; seg_area_frac=0.1022; aspect_bucket=landscape",
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 785,
+    "coco_licence_id": 4,
+    "flickr_url": "http://farm8.staticflickr.com/7015/6795644157_f019453ae7_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000000785.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000005060",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000005060.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000005060.jpg (id=5060) http://farm3.staticflickr.com/2672/3715883304_5de874dc13_z.jpg",
+    "local_file": "000000005060.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000005060.jpg",
+    "sha256": "5d3d8315695f7c718b649c06afe32c792bcce9d4a97f544fc1ba19bc592d8cd3",
+    "width": 480,
+    "height": 640,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/5060/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/5060/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.1016; seg_area_frac=0.0579; aspect_bucket=portrait",
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 5060,
+    "coco_licence_id": 1,
+    "flickr_url": "http://farm3.staticflickr.com/2672/3715883304_5de874dc13_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000005060.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000004765",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000004765.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000004765.jpg (id=4765) http://farm9.staticflickr.com/8251/8561730075_f0c0dc1d28_z.jpg",
+    "local_file": "000000004765.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000004765.jpg",
+    "sha256": "90fab997d1351b1c2ae1a437689245f962dbfa58e577911c9c83991490aadc5e",
+    "width": 612,
+    "height": 612,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/4765/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/4765/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.1322; seg_area_frac=0.0451; aspect_bucket=square",
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 4765,
+    "coco_licence_id": 1,
+    "flickr_url": "http://farm9.staticflickr.com/8251/8561730075_f0c0dc1d28_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000004765.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000000885",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000000885.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000000885.jpg (id=885) http://farm4.staticflickr.com/3715/9639200419_ee41490b2a_z.jpg",
+    "local_file": "000000000885.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000000885.jpg",
+    "sha256": "1c67b783f78b18ddb5dd20aaba4d4aacaf98e5277051688a96da096afa9cdf1f",
+    "width": 640,
+    "height": 427,
+    "n_characters": 8,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/instance_1.png",
+        "character_index": 1
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/instance_2.png",
+        "character_index": 2
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/instance_3.png",
+        "character_index": 3
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/instance_4.png",
+        "character_index": 4
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/instance_5.png",
+        "character_index": 5
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/instance_6.png",
+        "character_index": 6
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/instance_7.png",
+        "character_index": 7
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/885/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.2237; seg_area_frac=0.0909; aspect_bucket=landscape",
+    "unusual_anatomy": [],
+    "difficulty": "hard",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 885,
+    "coco_licence_id": 4,
+    "flickr_url": "http://farm4.staticflickr.com/3715/9639200419_ee41490b2a_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000000885.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000011699",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000011699.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000011699.jpg (id=11699) http://farm7.staticflickr.com/6010/5946492599_6248b4620e_z.jpg",
+    "local_file": "000000011699.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000011699.jpg",
+    "sha256": "cb8a70787b3b7abc56a8ec8a6efcea9a4d2ccabd645b17d73054b9514759559f",
+    "width": 480,
+    "height": 640,
+    "n_characters": 3,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/11699/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/11699/instance_1.png",
+        "character_index": 1
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/11699/instance_2.png",
+        "character_index": 2
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/11699/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.6150; seg_area_frac=0.3083; aspect_bucket=portrait",
+    "unusual_anatomy": [],
+    "difficulty": "medium",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 11699,
+    "coco_licence_id": 3,
+    "flickr_url": "http://farm7.staticflickr.com/6010/5946492599_6248b4620e_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000011699.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000009448",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000009448.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000009448.jpg (id=9448) http://farm6.staticflickr.com/5255/5389014889_0c50cf03cf_z.jpg",
+    "local_file": "000000009448.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000009448.jpg",
+    "sha256": "bd6ac1c94ef4599bd7f9d0f43ba0dab52b0afc34a872ee3acc83a20c8e8a6f3f",
+    "width": 551,
+    "height": 640,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/9448/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/9448/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.3825; seg_area_frac=0.2849; aspect_bucket=square",
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 9448,
+    "coco_licence_id": 2,
+    "flickr_url": "http://farm6.staticflickr.com/5255/5389014889_0c50cf03cf_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000009448.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000001000",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000001000.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000001000.jpg (id=1000) http://farm5.staticflickr.com/4115/4906536419_6113bd7de4_z.jpg",
+    "local_file": "000000001000.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000001000.jpg",
+    "sha256": "24bb77a31928404e45a0454b06f6a0bd54a8db103590c9d7917288a1e0269f05",
+    "width": 640,
+    "height": 480,
+    "n_characters": 12,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_1.png",
+        "character_index": 1
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_2.png",
+        "character_index": 2
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_3.png",
+        "character_index": 3
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_4.png",
+        "character_index": 4
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_5.png",
+        "character_index": 5
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_6.png",
+        "character_index": 6
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_7.png",
+        "character_index": 7
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_8.png",
+        "character_index": 8
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_9.png",
+        "character_index": 9
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_10.png",
+        "character_index": 10
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/instance_11.png",
+        "character_index": 11
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1000/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.8126; seg_area_frac=0.4009; aspect_bucket=landscape",
+    "unusual_anatomy": [],
+    "difficulty": "hard",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 1000,
+    "coco_licence_id": 4,
+    "flickr_url": "http://farm5.staticflickr.com/4115/4906536419_6113bd7de4_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000001000.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000012639",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000012639.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000012639.jpg (id=12639) http://farm5.staticflickr.com/4102/4795012771_81c0b6b502_z.jpg",
+    "local_file": "000000012639.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000012639.jpg",
+    "sha256": "fb055f9572e8e059559a950b626a7a731683844f875b66523cbd8d29605d903f",
+    "width": 480,
+    "height": 640,
+    "n_characters": 13,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_1.png",
+        "character_index": 1
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_2.png",
+        "character_index": 2
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_3.png",
+        "character_index": 3
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_4.png",
+        "character_index": 4
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_5.png",
+        "character_index": 5
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_6.png",
+        "character_index": 6
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_7.png",
+        "character_index": 7
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_8.png",
+        "character_index": 8
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_9.png",
+        "character_index": 9
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_10.png",
+        "character_index": 10
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_11.png",
+        "character_index": 11
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/instance_12.png",
+        "character_index": 12
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/12639/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 1 crowd/empty person annotation(s) skipped; bbox_area_frac=0.3377; seg_area_frac=0.1874; aspect_bucket=portrait",
+    "unusual_anatomy": [],
+    "difficulty": "hard",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 12639,
+    "coco_licence_id": 3,
+    "flickr_url": "http://farm5.staticflickr.com/4102/4795012771_81c0b6b502_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000012639.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000022479",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000022479.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000022479.jpg (id=22479) http://farm4.staticflickr.com/3447/3880630600_2c837dbf23_z.jpg",
+    "local_file": "000000022479.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000022479.jpg",
+    "sha256": "9f09af60f0a4f214a8b34ff6badbd25111cd8438c39097197a629255408cdb75",
+    "width": 640,
+    "height": 605,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/22479/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/22479/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.4746; seg_area_frac=0.2065; aspect_bucket=square",
+    "unusual_anatomy": [],
+    "difficulty": "easy",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 22479,
+    "coco_licence_id": 5,
+    "flickr_url": "http://farm4.staticflickr.com/3447/3880630600_2c837dbf23_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000022479.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "coco_val2017_000000001268",
+    "category": "photo",
+    "stratum": "coco_gt",
+    "source_url": "https://images.cocodataset.org/val2017/000000001268.jpg",
+    "licence": "LOCAL_EVAL_ONLY: COCO val2017 images are Flickr-sourced with mixed per-image licences (licence id+flickr_url recorded); annotations CC BY 4.0. Local evaluation only — never redistribute or commit images.",
+    "attribution": "COCO val2017 image 000000001268.jpg (id=1268) http://farm6.staticflickr.com/5454/9413846304_881d5e5c3b_z.jpg",
+    "local_file": "000000001268.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/coco/000000001268.jpg",
+    "sha256": "8e85a2e71ee512fe748a3a3be9bb40b8591e8c501c0f3896efcb5be5999ec236",
+    "width": 640,
+    "height": 427,
+    "n_characters": 4,
+    "parts": [
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1268/instance_0.png",
+        "character_index": 0
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1268/instance_1.png",
+        "character_index": 1
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1268/instance_2.png",
+        "character_index": 2
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1268/instance_3.png",
+        "character_index": 3
+      },
+      {
+        "label": "person",
+        "mask_tmp_path": "/tmp/opencode/val2-ext/coco/1268/union.png",
+        "character_index": null
+      }
+    ],
+    "occlusion_notes": "COCO instance annotations; 0 crowd/empty person annotation(s) skipped; bbox_area_frac=0.2161; seg_area_frac=0.1151; aspect_bucket=landscape",
+    "unusual_anatomy": [],
+    "difficulty": "hard",
+    "annotation_status": "dataset_provided_gt_rasterized",
+    "annotator": "COCO val2017 instance annotations (dataset-provided human annotations, rasterized by acquire_external.py)",
+    "coco_image_id": 1268,
+    "coco_licence_id": 4,
+    "flickr_url": "http://farm6.staticflickr.com/5454/9413846304_881d5e5c3b_z.jpg",
+    "coco_url": "http://images.cocodataset.org/val2017/000000001268.jpg",
+    "download_via": "cached"
+  },
+  {
+    "id": "commons_Anime_girl_at_beach_jpg_18445155",
+    "category": "anime",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Anime_girl_at_beach.jpg",
+    "licence": "CC BY-SA 3.0",
+    "attribution": "Niabot | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Anime_girl_at_beach.jpg",
+    "local_file": "commons_Anime_girl_at_beach_jpg_18445155.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_Anime_girl_at_beach_jpg_18445155.jpg",
+    "sha256": "65169d76d39d03f0680979d510058ad0a37847611326ea91ab22a614b082fde5",
+    "width": 1280,
+    "height": 1862,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "anime",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:Anime girl at beach.jpg",
+    "commons_original_width": 2200,
+    "commons_original_height": 3200
+  },
+  {
+    "id": "commons_Hentai_yuuree_redraw_jpg_15725026",
+    "category": "anime",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Hentai_-_yuuree-redraw.jpg",
+    "licence": "CC BY-SA 3.0",
+    "attribution": "Hentai_-_yuuree.jpg : ゆーれー [1] derivative work: Niabot | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Hentai_-_yuuree-redraw.jpg",
+    "local_file": "commons_Hentai_yuuree_redraw_jpg_15725026.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_Hentai_yuuree_redraw_jpg_15725026.jpg",
+    "sha256": "2450ec72a84e8ce41cdb4fd367174855aee077cfea15598f1841732987a0f689",
+    "width": 1280,
+    "height": 960,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "anime",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:Hentai - yuuree-redraw.jpg",
+    "commons_original_width": 2845,
+    "commons_original_height": 2134
+  },
+  {
+    "id": "commons_Gray_cyan_hair_anime_girl_png_108027051",
+    "category": "anime",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Gray_cyan_hair_anime_girl.png",
+    "licence": "CC BY-SA 4.0",
+    "attribution": "Ao hoshi 03 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Gray_cyan_hair_anime_girl.png",
+    "local_file": "commons_Gray_cyan_hair_anime_girl_png_108027051.png",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_Gray_cyan_hair_anime_girl_png_108027051.png",
+    "sha256": "ca0f36aca9b0efbb48dc644e463e2564f800b8e9f0a6510f4216d337f77a67ae",
+    "width": 782,
+    "height": 1200,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "anime",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:Gray cyan hair anime girl.png",
+    "commons_original_width": 782,
+    "commons_original_height": 1200
+  },
+  {
+    "id": "commons_Head_of_the_famous_Eskimo_dog_Lithograph_by_H_Hawkins_Wellcome_V002184_36551471",
+    "category": "animal",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Head_of_the_famous_Eskimo_dog._Lithograph_by_H._Hawkins._Wellcome_V0021849.jpg",
+    "licence": "CC BY 4.0",
+    "attribution": "https://wellcomeimages.org/indexplus/obf_images/bc/18/f4ec04a33ca0dff4b7c016c1c6ba.jpg Gallery: https://wellcomeimages.org/indexplus/image/V0021849.html Wellcome Collection gallery (2018-03-30): https://wellcomecollection.org/works/kd4ye8f5 CC-BY-4.0 | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Head_of_the_famous_Eskimo_dog._Lithograph_by_H._Hawkins._Wellcome_V0021849.jpg",
+    "local_file": "commons_Head_of_the_famous_Eskimo_dog_Lithograph_by_H_Hawkins_Wellcome_V002184_36551471.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_Head_of_the_famous_Eskimo_dog_Lithograph_by_H_Hawkins_Wellcome_V002184_36551471.jpg",
+    "sha256": "08df2b0987896fc6955d858a4e74598f0a4456eaf541ca375ad7ff02fb2b03e5",
+    "width": 1280,
+    "height": 1465,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "animal",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:Head of the famous Eskimo dog. Lithograph by H. Hawkins. Wellcome V0021849.jpg",
+    "commons_original_width": 2652,
+    "commons_original_height": 3036
+  },
+  {
+    "id": "commons_Pet_Portraits_by_Suzanne_Anderson_jpg_68538323",
+    "category": "animal",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Pet_Portraits_by_%C2%A9Suzanne_Anderson.jpg",
+    "licence": "CC BY-SA 4.0",
+    "attribution": "Suzanne Anderson | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Pet_Portraits_by_%C2%A9Suzanne_Anderson.jpg",
+    "local_file": "commons_Pet_Portraits_by_Suzanne_Anderson_jpg_68538323.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_Pet_Portraits_by_Suzanne_Anderson_jpg_68538323.jpg",
+    "sha256": "f220b8208d8658c7fc84da223d16583d4a360d5002927e3f4b509ae66216128b",
+    "width": 1200,
+    "height": 300,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "animal",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:Pet Portraits by ©Suzanne Anderson.jpg",
+    "commons_original_width": 1200,
+    "commons_original_height": 300
+  },
+  {
+    "id": "commons_Artist_Margaret_Harmsworth_by_Reginald_Gray_jpg_14980576",
+    "category": "traditional",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Artist_Margaret_Harmsworth_by_Reginald_Gray.jpg",
+    "licence": "CC0",
+    "attribution": "Reginald gray | CC0 | https://commons.wikimedia.org/wiki/File:Artist_Margaret_Harmsworth_by_Reginald_Gray.jpg",
+    "local_file": "commons_Artist_Margaret_Harmsworth_by_Reginald_Gray_jpg_14980576.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_Artist_Margaret_Harmsworth_by_Reginald_Gray_jpg_14980576.jpg",
+    "sha256": "1e96bec5a11020f240126ac3726f10e8c9b6898914baa87964217767b94bfdcb",
+    "width": 544,
+    "height": 841,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "traditional",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:Artist Margaret Harmsworth by Reginald Gray.jpg",
+    "commons_original_width": 544,
+    "commons_original_height": 841
+  },
+  {
+    "id": "commons_Austrian_Repressions_Against_Animal_Rights_Activists_png_16970923",
+    "category": "traditional",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Austrian_Repressions_Against_Animal_Rights_Activists.png",
+    "licence": "CC BY-SA 3.0",
+    "attribution": "Onsemeliot | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Austrian_Repressions_Against_Animal_Rights_Activists.png",
+    "local_file": "commons_Austrian_Repressions_Against_Animal_Rights_Activists_png_16970923.png",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_Austrian_Repressions_Against_Animal_Rights_Activists_png_16970923.png",
+    "sha256": "c7f48aae5e5a4b6f1bd6a78bd33e8f98f975c8e492d1397adce6e83a649cf2d9",
+    "width": 1280,
+    "height": 1276,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "traditional",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:Austrian Repressions Against Animal Rights Activists.png",
+    "commons_original_width": 4000,
+    "commons_original_height": 3986
+  },
+  {
+    "id": "commons_1000_cubes_jpg_1499020",
+    "category": "illustration",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:1000_cubes.jpg",
+    "licence": "CC BY-SA 3.0",
+    "attribution": "Nevit Dilmen | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:1000_cubes.jpg",
+    "local_file": "commons_1000_cubes_jpg_1499020.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_1000_cubes_jpg_1499020.jpg",
+    "sha256": "be922a15ad6f4fc1ec8caf26d62a1839e68662c559c1a0db833b7afedec7e2ed",
+    "width": 1280,
+    "height": 960,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "illustration",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:1000 cubes.jpg",
+    "commons_original_width": 2048,
+    "commons_original_height": 1536
+  },
+  {
+    "id": "commons_The_Bridge_of_Sighs_jpg_1951760",
+    "category": "illustration",
+    "stratum": "commons_pending",
+    "source_url": "https://commons.wikimedia.org/wiki/File:-The_Bridge_of_Sighs_-.jpg",
+    "licence": "CC BY 2.5",
+    "attribution": "User:Nino Barbieri | CC BY 2.5 | https://commons.wikimedia.org/wiki/File:-The_Bridge_of_Sighs_-.jpg",
+    "local_file": "commons_The_Bridge_of_Sighs_jpg_1951760.jpg",
+    "local_abs_path_tmp": "/tmp/opencode/val2-ext/commons/commons_The_Bridge_of_Sighs_jpg_1951760.jpg",
+    "sha256": "0a0a940d98fb455c3de43dad5d311e29fd9a674d893c6d2e81e3d1dc441abf02",
+    "width": 1280,
+    "height": 876,
+    "n_characters": 1,
+    "parts": [
+      {
+        "label": "illustration",
+        "mask_tmp_path": null,
+        "character_index": 0
+      }
+    ],
+    "occlusion_notes": "no GT mask; pending manual mask review",
+    "unusual_anatomy": [],
+    "visible_parts_note": "",
+    "difficulty": "medium",
+    "annotation_status": "pending_manual_mask_review",
+    "annotator": "none — pending human review (agent visual inspection for difficulty/n_characters only)",
+    "reviewed": false,
+    "commons_title": "File:-The Bridge of Sighs -.jpg",
+    "commons_original_width": 3176,
+    "commons_original_height": 2173
+  }
+]
