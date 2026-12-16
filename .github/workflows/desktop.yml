@@ -75,6 +75,15 @@ jobs:
         shell: bash
         run: bash apps/desktop/scripts/build-sidecar.sh
 
+      # linuxdeploy (AppImage) cannot resolve hashed SONAMEs inside the
+      # frozen sidecar unless its _internal dir is on the loader path
+      # (see apps/desktop/README.md "AppImage diagnosis").
+      - name: AppImage bundler env (Linux)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$GITHUB_WORKSPACE/apps/desktop/src-tauri/resources/sidecar/_internal" >> "$GITHUB_ENV"
+
       # No `bundles` restriction passed: the bundler follows bundle.targets
       # in apps/desktop/src-tauri/tauri.conf.json. On tag pushes a draft
       # GitHub release is created and receives the bundles as assets; on

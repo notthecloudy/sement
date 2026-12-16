@@ -2,7 +2,8 @@
 
 Tauri 2.13.1 shell + production Python stdio sidecar. The Rust supervisor
 (`src-tauri/src/main.rs`) contains **no engine logic**: it spawns the
-sidecar, forwards whitelisted JSON-RPC (the 24 `WorkspaceTools` methods),
+sidecar, forwards whitelisted JSON-RPC (the 24 `WorkspaceTools` methods
+plus `install_provider`/`install_status`),
 serves workspace files over `workspace://file/<rel>`, and writes uploads
 confined to `<workspace>/uploads/`. Engine code stays in `src/sement/`
 (`sement.sidecar` is the production entrypoint; `sement.dev_bridge` is the
@@ -40,7 +41,11 @@ bash apps/desktop/scripts/build-sidecar.sh
 
 # 2. build the Tauri bundle (frontendDist ../../web/dist, deb + appimage)
 npm --prefix apps/web run build   # tauri build also runs this via beforeBuildCommand
-cd apps/desktop && ./node_modules/.bin/tauri build
+cd apps/desktop
+# AppImage step needs both vars (see "AppImage diagnosis" below); CI must set them too:
+set -x LD_LIBRARY_PATH "$PWD/src-tauri/resources/sidecar/_internal:$LD_LIBRARY_PATH"
+set -x APPIMAGE_EXTRACT_AND_RUN 1
+./node_modules/.bin/tauri build
 ```
 
 Notes:
@@ -78,17 +83,85 @@ Frozen smoke (handshake + capabilities against the built binary):
   reporting: the base bundle carries no weights and no torch, so the
   generative/grounding providers report unavailable instead of failing.
 
-### Bundle artifacts (measured 2026-12-16)
+### Bundle artifacts (measured 2026-12-16, full `tauri build`, exit 0)
+
+`bundle.targets` in `tauri.conf.json` is **`["deb", "appimage"]`** (kept;
+CI/workflow lane reads targets from there and must set the AppImage env
+vars in step 2 above or the appimage step fails).
 
 | Artifact | Size | Status |
 |---|---|---|
-| `sement_0.1.0_amd64.deb` | 130 MB | built; extracted-tree smoke passes (frozen sidecar child + handshake, no orphans after kill) |
-| `sement_0.1.0_amd64.AppImage` | — | **failed**: `failed to bundle project: failed to run linuxdeploy` (verbatim) with the 334 MB resource tree in the AppDir; needs AppImage-specific investigation (deb is the shipped Linux artifact for now) |
+| `sement_0.1.0_amd64.deb` | 129.85 MiB | built |
+| `sement_0.1.0_amd64.AppImage` | 236.85 MiB | built with the mitigation below; smoke-launched (timeout 20s, `--appimage-extract-and-run`): bundled frozen sidecar child spawned and `sidecar handshake ok` logged, no orphans after kill |
+
+### AppImage diagnosis (2026-12-16)
+
+Baseline verbatim failure (`tauri build --bundles appimage`, exit 1):
+
+```text
+failed to bundle project: `failed to run linuxdeploy`
+```
+
+Mitigations tried, in order:
+
+1. `APPIMAGE_EXTRACT_AND_RUN=1` alone: same verbatim failure, exit 1.
+2. `NO_STRIP=true` (+ `APPIMAGE_EXTRACT_AND_RUN=1`, `--verbose`): same
+   root error surfaced by verbose linuxdeploy output (not strip-related):
+   `ERROR: Could not find dependency: libavif-c6062d5f.so.16.4.2` /
+   `ERROR: Failed to deploy dependencies for existing files`.
+   `ldd` on the release binary shows no missing libraries, so the binary
+   itself is fine: linuxdeploy scans *every* ELF in the AppDir, including
+   the 334 MB PyInstaller resource tree, and cannot resolve the hashed
+   SONAMEs inside `resources/sidecar/_internal/` (e.g. PIL's `_avif`
+   extension needing `libavif-c6062d5f.so.16.4.2` from its parent dir).
+3. **Fix:** put that directory on the search path for the bundler:
+   `LD_LIBRARY_PATH=<abs>/apps/desktop/src-tauri/resources/sidecar/_internal`
+   plus `APPIMAGE_EXTRACT_AND_RUN=1` → exit 0, 236.85 MiB AppImage.
+   No config change needed; `appimage` stays in `bundle.targets`.
+
+### Live shell exercise (2026-12-16, debug binary, real display)
+
+`cargo build` (debug), then `DISPLAY=:0 SEMENT_DEV_SIDECAR=1 timeout 45
+target/debug/sement-desktop`. Process tree while running:
+`timeout → sement-desktop → python -m sement.sidecar --workspace
+sement-workspace`; log shows `sidecar handshake ok: {"engine_version":
+"0.1.0","protocol_version":1,...}`. After timeout kill: no
+`sement-desktop`/`sidecar` orphans.
+
+Screenshot (grim, Wayland; `/tmp/opencode/m2-shell-shot.png`, 1920×1080,
+not committed) shows the frontend loaded: top bar (`Undo`/`Redo` disabled,
+`Providers 4/7`, `bridge online`), welcome card "sement editor" with
+"Bridge online — Workspace: /home/cloudy/Documents/sement/
+sement-workspace", "Open existing project" and "Create project from an
+image" forms. No bridge error visible. A second launch + one `xdotool`
+click (`/tmp/opencode/m2-shell-shot2.png`) was inconclusive: the window
+tiled fullscreen instead of the right-half layout of the first shot, so
+the click missed the Open button; no visible change, process healthy,
+no orphans. `xdotool search` finds no X11 window under Wayland.
+
+**Unexercised:** the folder picker (`pick_workspace`) — the frontend does
+not call it yet and shows no picker affordance, so there was nothing to
+drive; the click-through above is also not verified interaction.
+
+### workspace:// confinement tests
+
+Handler confinement is extracted as pure
+`resolve_workspace_path(ws, rel) -> Result<PathBuf, ResolveError>`
+(canonicalised containment; absolute-inside still allowed, everything
+escaping → `Escape`/403). `cargo test` in `src-tauri`: **5 passed**
+(normal nested file, `../` traversal + missing + directory,
+absolute-outside rejected / absolute-inside ok, symlink escape via a
+temp symlink, content-type mapping for png/jpg/jpeg/webp/gif/svg/json/
+txt/unknown). `cargo fmt --check` and
+`cargo clippy --all-targets -- -D warnings` also pass for this crate
+(fmt reformatted the previously unformatted file; two pre-existing
+clippy errors fixed: doc lazy-continuation, complex-type alias).
 
 ## Runtime wiring
 
-- Commands: `engine_rpc(method, params)` (24-method whitelist enforced in
-  Rust *and* in the sidecar), `engine_handshake()`, `set_workspace(path)`
+- Commands: `engine_rpc(method, params)` (26-method whitelist enforced in
+  Rust *and* in the sidecar; `install_provider` gets an 1800s RPC timeout,
+  all other methods keep 120s), `engine_handshake()`, `set_workspace(path)`
   (kill + respawn + handshake), `pick_workspace()` (tauri-plugin-dialog
   folder picker → set_workspace → emits `workspace-changed`),
   `write_workspace_file(rel, data_base64)` (basename-sanitised, 25 MB cap,
@@ -118,3 +191,7 @@ Frozen smoke (handshake + capabilities against the built binary):
 - `pick_workspace` returns `E_CANCELLED` when the picker is dismissed; the
   frontend does not yet call it or listen for `workspace-changed` (shell
   commands are wired and exercised via supervisor logs/smoke only).
+- Observed 2026-12-16 (not fixed here): with no `$SEMENT_WORKSPACE`, the
+  default workspace resolves as relative `sement-workspace` under the
+  process cwd (repo root in dev → `<repo>/sement-workspace`; inside the
+  AppImage → the extracted `usr/sement-workspace`), not `~/sement-workspace`.

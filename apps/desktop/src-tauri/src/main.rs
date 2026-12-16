@@ -11,6 +11,7 @@
 //!   2. bundled onedir RESOURCE dir: first existing
 //!      `<resource_dir>/sidecar/sidecar` or `<resource_dir>/resources/sidecar/sidecar`
 //!      (both layouts are probed; the .deb inspection decides the order)
+//!
 //! Workspace: `$SEMENT_WORKSPACE` or `~/sement-workspace` (created).
 
 use std::collections::HashMap;
@@ -28,8 +29,9 @@ use tauri::{
 };
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
-/// Whitelist: the 24 WorkspaceTools methods (mirrors sement.sidecar.METHODS).
-const METHODS: [&str; 24] = [
+/// Whitelist: the 24 WorkspaceTools methods + 2 installer methods
+/// (mirrors sement.sidecar.METHODS).
+const METHODS: [&str; 26] = [
     "capabilities",
     "inspect_project",
     "history",
@@ -54,9 +56,21 @@ const METHODS: [&str; 24] = [
     "delete_region",
     "duplicate_region",
     "set_region_visible",
+    "install_provider",
+    "install_status",
 ];
 
 const RPC_TIMEOUT: Duration = Duration::from_secs(120);
+/// Downloads can take minutes; only install_provider gets the long timeout.
+const INSTALL_TIMEOUT: Duration = Duration::from_secs(1800);
+
+fn rpc_timeout(method: &str) -> Duration {
+    if method == "install_provider" {
+        INSTALL_TIMEOUT
+    } else {
+        RPC_TIMEOUT
+    }
+}
 const MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -73,9 +87,11 @@ struct Inner {
     next_id: u64,
 }
 
+type PendingMap = HashMap<u64, mpsc::Sender<Result<Value, String>>>;
+
 struct Shared {
     inner: Mutex<Inner>,
-    pending: Arc<Mutex<HashMap<u64, mpsc::Sender<Result<Value, String>>>>>,
+    pending: Arc<Mutex<PendingMap>>,
     spec: Mutex<Option<SpawnSpec>>,
 }
 
@@ -151,7 +167,10 @@ fn resolve_spec(app: &AppHandle) -> Option<(SpawnSpec, String)> {
     if let Ok(resource_dir) = app.path().resource_dir() {
         for cand in [
             resource_dir.join("sidecar").join("sidecar"),
-            resource_dir.join("resources").join("sidecar").join("sidecar"),
+            resource_dir
+                .join("resources")
+                .join("sidecar")
+                .join("sidecar"),
             resource_dir.join("sidecar").join("sidecar.exe"),
         ] {
             if cand.is_file() {
@@ -176,11 +195,10 @@ fn envelope_error(resp: &Value) -> String {
         .and_then(Value::as_str)
         .map(str::to_string)
         .or_else(|| {
-            err.get("code")
-                .map(|c| match c {
-                    Value::String(s) => s.clone(),
-                    other => other.to_string(),
-                })
+            err.get("code").map(|c| match c {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            })
         })
         .unwrap_or_else(|| "E_ERROR".into());
     let msg = err
@@ -304,12 +322,16 @@ fn request(shared: &Arc<Shared>, method: &str, params: Value) -> Result<Value, S
         shared.pending.lock().unwrap().remove(&id);
         return Err(e);
     }
-    match rx.recv_timeout(RPC_TIMEOUT) {
+    let timeout = rpc_timeout(method);
+    match rx.recv_timeout(timeout) {
         Ok(Ok(v)) => Ok(v),
         Ok(Err(e)) => Err(e),
         Err(mpsc::RecvTimeoutError::Timeout) => {
             shared.pending.lock().unwrap().remove(&id);
-            Err(format!("E_TIMEOUT: sidecar did not answer {method} within 120s"))
+            Err(format!(
+                "E_TIMEOUT: sidecar did not answer {method} within {}s",
+                timeout.as_secs()
+            ))
         }
         Err(mpsc::RecvTimeoutError::Disconnected) => {
             Err("E_SIDECAR_SPAWN: sidecar exited during request".into())
@@ -366,11 +388,9 @@ async fn set_workspace_inner(
 #[tauri::command]
 async fn pick_workspace(app: AppHandle, state: State<'_, SidecarState>) -> Result<Value, String> {
     let (tx, rx) = mpsc::channel::<Option<FilePath>>();
-    app.dialog()
-        .file()
-        .pick_folder(move |p| {
-            let _ = tx.send(p);
-        });
+    app.dialog().file().pick_folder(move |p| {
+        let _ = tx.send(p);
+    });
     let picked = tauri::async_runtime::spawn_blocking(move || rx.recv())
         .await
         .map_err(|e| format!("E_DIALOG: {e}"))?
@@ -442,7 +462,12 @@ fn percent_decode(input: &str) -> String {
 }
 
 fn mime_for(path: &Path) -> &'static str {
-    match path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .as_deref()
+    {
         Some("png") => "image/png",
         Some("jpg") | Some("jpeg") => "image/jpeg",
         Some("webp") => "image/webp",
@@ -462,51 +487,75 @@ fn json_response(status: StatusCode, body: Value) -> Response<Vec<u8>> {
         .expect("valid response")
 }
 
-fn workspace_protocol(app: &AppHandle, request: tauri::http::Request<Vec<u8>>) -> Response<Vec<u8>> {
+#[derive(Debug, PartialEq, Eq)]
+enum ResolveError {
+    /// Canonical target exists but is outside the workspace (traversal or symlink escape).
+    Escape,
+    /// Target (or workspace) missing, or target is not a regular file.
+    NotFound,
+}
+
+/// Confine `rel` to `ws`: canonicalise both sides, so `../`, absolute-outside
+/// and symlink escapes all fail. Absolute paths inside `ws` stay allowed
+/// (legacy handler behaviour); relative paths join `ws`.
+fn resolve_workspace_path(ws: &Path, rel: &Path) -> Result<PathBuf, ResolveError> {
+    let ws_canon = ws.canonicalize().map_err(|_| ResolveError::NotFound)?;
+    let candidate = if rel.is_absolute() {
+        rel.to_path_buf()
+    } else {
+        ws_canon.join(rel)
+    };
+    let canon = candidate
+        .canonicalize()
+        .map_err(|_| ResolveError::NotFound)?;
+    if canon != ws_canon && !canon.starts_with(&ws_canon) {
+        return Err(ResolveError::Escape);
+    }
+    if !canon.is_file() {
+        return Err(ResolveError::NotFound);
+    }
+    Ok(canon)
+}
+
+fn workspace_protocol(
+    app: &AppHandle,
+    request: tauri::http::Request<Vec<u8>>,
+) -> Response<Vec<u8>> {
     let state = match app.try_state::<SidecarState>() {
         Some(s) => s,
-        None => return json_response(StatusCode::INTERNAL_SERVER_ERROR, json!({"error_code":"E_SIDECAR_SPAWN","message":"sidecar state missing"})),
+        None => {
+            return json_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({"error_code":"E_SIDECAR_SPAWN","message":"sidecar state missing"}),
+            )
+        }
     };
     let workspace = state.shared.inner.lock().unwrap().workspace.clone();
-    let ws_canon = match workspace.canonicalize() {
-        Ok(p) => p,
-        Err(_) => return json_response(StatusCode::NOT_FOUND, json!({"error_code":"E_NO_TARGET","message":"workspace missing"})),
-    };
     let uri = request.uri().clone();
     let raw_path = uri.path().trim_start_matches('/');
     let decoded = percent_decode(raw_path);
     let rel = decoded.trim_start_matches('/');
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    let as_path = Path::new(&decoded);
-    if as_path.is_absolute() {
-        candidates.push(as_path.to_path_buf());
+    match resolve_workspace_path(&workspace, Path::new(rel)) {
+        Ok(canon) => match std::fs::read(&canon) {
+            Ok(bytes) => Response::builder()
+                .status(StatusCode::OK)
+                .header(CONTENT_TYPE, mime_for(&canon))
+                .body(bytes)
+                .expect("valid response"),
+            Err(e) => json_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({"error_code":"E_ERROR","message": e.to_string()}),
+            ),
+        },
+        Err(ResolveError::Escape) => json_response(
+            StatusCode::FORBIDDEN,
+            json!({"error_code":"E_INVALID_PATH","message":"path escapes workspace"}),
+        ),
+        Err(ResolveError::NotFound) => json_response(
+            StatusCode::NOT_FOUND,
+            json!({"error_code":"E_NO_TARGET","message":"file not found"}),
+        ),
     }
-    candidates.push(workspace.join(rel));
-    if let Some(stripped) = decoded.strip_prefix('/') {
-        candidates.push(PathBuf::from(format!("/{stripped}")));
-    }
-    let mut saw_escape = false;
-    for cand in candidates {
-        let Ok(canon) = cand.canonicalize() else { continue };
-        if canon == ws_canon || canon.starts_with(&ws_canon) {
-            if !canon.is_file() {
-                return json_response(StatusCode::NOT_FOUND, json!({"error_code":"E_NO_TARGET","message":"file not found"}));
-            }
-            return match std::fs::read(&canon) {
-                Ok(bytes) => Response::builder()
-                    .status(StatusCode::OK)
-                    .header(CONTENT_TYPE, mime_for(&canon))
-                    .body(bytes)
-                    .expect("valid response"),
-                Err(e) => json_response(StatusCode::INTERNAL_SERVER_ERROR, json!({"error_code":"E_ERROR","message": e.to_string()})),
-            };
-        }
-        saw_escape = true;
-    }
-    if saw_escape {
-        return json_response(StatusCode::FORBIDDEN, json!({"error_code":"E_INVALID_PATH","message":"path escapes workspace"}));
-    }
-    json_response(StatusCode::NOT_FOUND, json!({"error_code":"E_NO_TARGET","message":"file not found"}))
 }
 
 /* --------------------------------------------------------------------- main */
@@ -556,4 +605,121 @@ fn main() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn temp_root(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("sement-ws-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write(path: &Path, bytes: &[u8]) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn normal_nested_file_ok() {
+        let root = temp_root("nested");
+        let ws = root.join("ws");
+        let file = ws.join("proj/sub/a.png");
+        write(&file, b"png");
+        let got = resolve_workspace_path(&ws, Path::new("proj/sub/a.png")).unwrap();
+        assert_eq!(got, file.canonicalize().unwrap());
+        assert_eq!(mime_for(&got), "image/png");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn traversal_rejected_and_missing_not_found() {
+        let root = temp_root("traversal");
+        let ws = root.join("ws");
+        write(&ws.join("a.txt"), b"a");
+        write(&root.join("secret.txt"), b"s");
+        assert_eq!(
+            resolve_workspace_path(&ws, Path::new("../secret.txt")),
+            Err(ResolveError::Escape)
+        );
+        assert_eq!(
+            resolve_workspace_path(&ws, Path::new("nope.png")),
+            Err(ResolveError::NotFound)
+        );
+        // Directory itself is not a servable file.
+        assert_eq!(
+            resolve_workspace_path(&ws, Path::new(".")),
+            Err(ResolveError::NotFound)
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn absolute_outside_rejected_absolute_inside_ok() {
+        let root = temp_root("absolute");
+        let ws = root.join("ws");
+        let inside = ws.join("ok.txt");
+        write(&inside, b"ok");
+        let secret = root.join("secret.txt");
+        write(&secret, b"s");
+        assert_eq!(
+            resolve_workspace_path(&ws, &secret),
+            Err(ResolveError::Escape)
+        );
+        assert_eq!(
+            resolve_workspace_path(&ws, &inside).unwrap(),
+            inside.canonicalize().unwrap()
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlink_escape_rejected() {
+        let root = temp_root("symlink");
+        let ws = root.join("ws");
+        let outside = root.join("outside");
+        write(&ws.join("a.txt"), b"a");
+        write(&outside.join("secret.txt"), b"s");
+        std::os::unix::fs::symlink(&outside, ws.join("link")).unwrap();
+        assert_eq!(
+            resolve_workspace_path(&ws, Path::new("link/secret.txt")),
+            Err(ResolveError::Escape)
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn content_type_mapping() {
+        for (name, want) in [
+            ("a.png", "image/png"),
+            ("a.PNG", "image/png"),
+            ("a.jpg", "image/jpeg"),
+            ("a.jpeg", "image/jpeg"),
+            ("a.webp", "image/webp"),
+            ("a.gif", "image/gif"),
+            ("a.svg", "image/svg+xml"),
+            ("a.json", "application/json"),
+            ("a.txt", "text/plain"),
+            ("a.bin", "application/octet-stream"),
+            ("noext", "application/octet-stream"),
+        ] {
+            assert_eq!(mime_for(Path::new(name)), want, "{name}");
+        }
+    }
+
+    #[test]
+    fn installer_methods_whitelisted_and_long_timeout() {
+        assert_eq!(METHODS.len(), 26);
+        assert!(METHODS.contains(&"install_provider"));
+        assert!(METHODS.contains(&"install_status"));
+        assert_eq!(rpc_timeout("install_provider"), Duration::from_secs(1800));
+        assert_eq!(rpc_timeout("install_status"), Duration::from_secs(120));
+        assert_eq!(rpc_timeout("capabilities"), Duration::from_secs(120));
+    }
 }
