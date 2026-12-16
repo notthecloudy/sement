@@ -40,6 +40,8 @@ Supersedes the Phase-1 M1–M6 draft in [../implementation-roadmap.md](../implem
 
 ## M2 — Desktop (spike-gated)
 
+**Status.** COMPLETE (Linux) WITH EXCEPTIONS — frontend + Tauri shell + PyInstaller sidecar built and deb-smoked on Linux; Windows/macOS builds, production AppImage bundling, and live Tauri click-through remain outstanding per `../milestones/M2-report.md`. Roadmap exit criteria are not fully met; do not read this status as a full pass.
+
 **Scope.** **Spike gate first** (ADR-0008): tiled 16 MP WebGL2 pan/zoom 60 fps + pen pressure/coalesced events on WKWebView/WebKitGTK/WebView2 + sidecar round-trip. Pass ⇒ Tauri 2.x shell (Rust supervisor) + TS canvas + PyInstaller sidecar (JSON-RPC 2.0, handshake triple), Linux first, then Windows (WebView2 offline-installer decision, ADR-0008). Fail ⇒ Electron shell-only fallback, frontend/sidecar unchanged. Provider manager (R7: explicit confirm w/ size+SHA-256+licence, cancel, hash hard-fail) ships in this milestone. Base bundle: manual/classical/colour/warp/LaMa only; torch/GDINO/SAM/SD as downloadable extras with honest `missing_weights`.
 
 **Files/components.** New: shell crate/app, TS frontend (canvas, tiling LRU, tools, Regions/Properties/Providers tabs, History drawer, preview strip, status bar), sidecar entrypoint + packaging/signing.
