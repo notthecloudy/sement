@@ -1077,6 +1077,7 @@ name = "sement"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "huggingface-hub" },
     { name = "mcp" },
     { name = "numpy" },
     { name = "onnxruntime" },
@@ -1106,6 +1107,7 @@ dev = [
 requires-dist = [
     { name = "accelerate", marker = "extra == 'generative'", specifier = ">=1.16.0" },
     { name = "diffusers", marker = "extra == 'generative'", specifier = "==0.43.0" },
+    { name = "huggingface-hub", specifier = ">=2.7.0" },
     { name = "mcp", specifier = "==2.3.0" },
     { name = "numpy" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
