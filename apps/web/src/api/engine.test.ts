@@ -88,10 +88,42 @@ describe("transport helpers", () => {
     expect(JSON.parse(String(init.body))).toEqual({ method: "undo", params: { project: "p" } });
     vi.unstubAllGlobals();
   });
-  it("TauriTransport throws (not wired)", () => {
+  it("TauriTransport forwards rpc via mocked __TAURI__ invoke and unwraps {result}", async () => {
+    const invoke = vi.fn(async (_cmd: string, _args?: Record<string, unknown>) => ({ result: { head_op: 3 } }));
+    vi.stubGlobal("window", { __TAURI__: { core: { invoke } }, location: { port: "" } });
     const t: EngineTransport = new TauriTransport();
-    expect(() => t.fileUrl("x")).toThrow("not wired until spike passes");
-    expect(() => void t.rpc("capabilities", {})).toThrow("not wired until spike passes");
+    const r = await t.rpc("undo", { project: "p" });
+    expect(r).toEqual({ head_op: 3 });
+    expect(invoke).toHaveBeenCalledWith("engine_rpc", { method: "undo", params: { project: "p" } });
+    expect(t.fileUrl("proj/a b.png")).toBe("workspace://file/proj/a%20b.png");
+    vi.unstubAllGlobals();
+  });
+  it("TauriTransport unwraps {error} envelope and preserves Rust rejection codes", async () => {
+    const envInvoke = vi.fn(async () => ({ error: { code: "E_NO_TARGET", message: "gone" } }));
+    const t1 = new TauriTransport(envInvoke);
+    await expect(t1.rpc("current_info", { project: "p" })).rejects.toMatchObject({ code: "E_NO_TARGET", message: "gone" });
+    const rejInvoke = vi.fn(async () => {
+      throw "E_INVALID_PATH: escapes workspace";
+    });
+    const t2 = new TauriTransport(rejInvoke);
+    await expect(t2.rpc("current_info", { project: "../x" })).rejects.toMatchObject({
+      code: "E_INVALID_PATH",
+      message: "escapes workspace",
+    });
+  });
+  it("TauriTransport upload forwards rel+dataBase64 and maps string reply to {path}", async () => {
+    const invoke = vi.fn(async (_cmd: string, _args?: Record<string, unknown>) => "uploads/pic.png");
+    const t = new TauriTransport(invoke);
+    const out = await t.upload("pic.png", new Uint8Array([104, 105]));
+    expect(out).toEqual({ path: "uploads/pic.png" });
+    expect(invoke).toHaveBeenCalledWith("write_workspace_file", { rel: "pic.png", dataBase64: "aGk=" });
+  });
+  it("createEngineClient selects Tauri when window.__TAURI__ present, else DevBridge", async () => {
+    const { createEngineClient } = await import("./engine");
+    vi.stubGlobal("window", { __TAURI__: { core: { invoke: vi.fn(async () => ({})) } }, location: { port: "" } });
+    expect(createEngineClient().transport).toBeInstanceOf(TauriTransport);
+    vi.unstubAllGlobals();
+    expect(createEngineClient().transport).toBeInstanceOf(DevBridgeTransport);
   });
   it("prefers error_code over the JSON-RPC int code (dev_bridge envelope)", () => {
     try {

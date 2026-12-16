@@ -11,8 +11,9 @@
 // Methods are WorkspaceTools plain functions (workspace bound server-side
 // from the bridge's --workspace flag); `project` is a workspace-relative path.
 //
-// The Tauri transport is a stub that THROWS — no fake invoke path is wired
-// until the desktop spike passes (see TauriTransport below).
+// In the Tauri shell (apps/desktop), TauriTransport invokes Rust commands
+// (engine_rpc / engine_handshake / write_workspace_file) over the stdio
+// sidecar; transport selection is `window.__TAURI__` present -> Tauri.
 
 export class EngineError extends Error {
   readonly code: string;
@@ -483,22 +484,98 @@ export class DevBridgeTransport implements EngineTransport {
   }
 }
 
+type TauriInvokeFn = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+function tauriGlobal(): { core?: { invoke?: TauriInvokeFn } } | undefined {
+  const g = globalThis as { window?: { __TAURI__?: { core?: { invoke?: TauriInvokeFn } } } };
+  return g.window?.__TAURI__;
+}
+
+export function hasTauriGlobal(): boolean {
+  return tauriGlobal() !== undefined && tauriGlobal() !== null;
+}
+
+function globalTauriInvoke(): TauriInvokeFn | null {
+  const inv = tauriGlobal()?.core?.invoke;
+  return typeof inv === "function" ? inv : null;
+}
+
+/** Rust commands reject with "<E_CODE>: <message>"; preserve the code. */
+export function normalizeTauriError(err: unknown): EngineError {
+  if (err instanceof EngineError) return err;
+  if (typeof err === "string") {
+    const m = /^([A-Z][A-Z0-9_]*):\s*([\s\S]*)$/.exec(err);
+    if (m) return new EngineError(m[1], m[2] || m[1]);
+    return new EngineError("E_TAURI", err);
+  }
+  if (err && typeof err === "object") {
+    const e = err as Record<string, unknown>;
+    const code =
+      (typeof e.error_code === "string" && e.error_code) ||
+      (typeof e.code === "string" && e.code) ||
+      "E_TAURI";
+    return new EngineError(String(code), String(e.message ?? err));
+  }
+  return new EngineError("E_TAURI", String(err));
+}
+
 /**
- * Future desktop transport. Deliberately NOT wired: the Tauri/WebKitGTK
- * spike (T1–T8) has not passed, so there is no invoke path to call.
- * Throwing keeps any accidental use loud instead of silently fake.
+ * Desktop transport over the Tauri shell: Rust supervisor forwards
+ * whitelisted methods to the stdio sidecar. Invoke resolution order:
+ * injected fn (tests) -> window.__TAURI__.core.invoke -> dynamic
+ * import("@tauri-apps/api/core").
  */
 export class TauriTransport implements EngineTransport {
-  private fail(): never {
-    throw new Error("Tauri transport not wired until spike passes");
+  constructor(private readonly invokeFn?: TauriInvokeFn) {}
+
+  private async invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
+    try {
+      const fn = this.invokeFn ?? globalTauriInvoke();
+      if (fn) return await fn(cmd, args);
+      const mod = await import("@tauri-apps/api/core");
+      return await mod.invoke(cmd, args);
+    } catch (err) {
+      throw normalizeTauriError(err);
+    }
   }
-  rpc(): Promise<unknown> { this.fail(); }
-  upload(): Promise<{ path: string }> { this.fail(); }
-  fileUrl(): string { this.fail(); }
+
+  async health(): Promise<Health> {
+    const h = asRecord(parseRpcBody(await this.invoke("engine_handshake", {})));
+    return {
+      ok: true,
+      engine_version: typeof h.engine_version === "string" ? h.engine_version : undefined,
+      schema_version: (h.schema_version as number | string | undefined) ?? undefined,
+      workspace: typeof h.workspace === "string" ? h.workspace : undefined,
+    };
+  }
+
+  async rpc(method: string, params: Record<string, unknown>): Promise<unknown> {
+    const raw = await this.invoke("engine_rpc", { method, params });
+    return parseRpcBody(raw);
+  }
+
+  async upload(name: string, bytes: Uint8Array): Promise<{ path: string }> {
+    const raw = await this.invoke("write_workspace_file", {
+      rel: name,
+      dataBase64: bytesToBase64(bytes),
+    });
+    if (typeof raw === "string") return { path: raw };
+    const p = asRecord(raw).path;
+    if (typeof p !== "string") throw new EngineError("E_UPLOAD", "upload response carried no path");
+    return { path: p };
+  }
+
+  fileUrl(path: string): string {
+    return `workspace://file/${encodeURI(path)}`;
+  }
 }
 
 export function createDevTransport(): DevBridgeTransport {
   return new DevBridgeTransport();
+}
+
+export function createDefaultTransport(): EngineTransport {
+  return hasTauriGlobal() ? new TauriTransport() : createDevTransport();
 }
 
 /* ----------------------------------------------------------------- client */
@@ -515,6 +592,7 @@ export class EngineClient {
 
   async health(): Promise<Health> {
     if (this.devBridge) return this.devBridge.health();
+    if (this.transport instanceof TauriTransport) return this.transport.health();
     throw new EngineError("E_BRIDGE", "health unavailable on this transport");
   }
 
@@ -697,6 +775,9 @@ export class EngineClient {
 }
 
 export function createEngineClient(): EngineClient {
+  if (hasTauriGlobal()) {
+    return new EngineClient(new TauriTransport(), null);
+  }
   const dev = createDevTransport();
   return new EngineClient(dev, dev);
 }

@@ -7,6 +7,9 @@ import tailwindcss from "@tailwindcss/vite";
 const bridgeTarget = process.env.VITE_BRIDGE_PROXY_TARGET ?? "http://127.0.0.1:8765";
 
 export default defineConfig({
+  // Relative assets so the Tauri custom-protocol shell (tauri://localhost)
+  // loads the bundled dist; spike frontend proved the default also works.
+  base: "./",
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
