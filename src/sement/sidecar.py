@@ -1,11 +1,13 @@
 """Production stdio sidecar for the Tauri desktop shell (M2).
 
 Newline-delimited JSON-RPC 2.0 over stdin/stdout, spoken by the Rust
-supervisor in ``apps/desktop`` (ADR-0008). Dispatches the same 24
-whitelisted ``WorkspaceTools`` methods as ``sement.dev_bridge`` plus a
-synthetic ``__handshake__``; nothing else is callable (no shell, no
-generic filesystem). stdout carries protocol frames ONLY — all log
-output goes to stderr. Clean shutdown on stdin EOF.
+supervisor in ``apps/desktop`` (ADR-0008). Dispatches the same
+whitelisted ``WorkspaceTools`` methods as ``sement.dev_bridge`` plus
+the synthetic installer methods ``install_provider``/``install_status``
+(``sement.installer`` under ``<workspace>/models``; transports only, not
+MCP) and a synthetic ``__handshake__``; nothing else is callable (no
+shell, no generic filesystem). stdout carries protocol frames ONLY —
+all log output goes to stderr. Clean shutdown on stdin EOF.
 
 Launch: ``python -m sement.sidecar --workspace <DIR>``
 """
@@ -18,9 +20,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from . import installer
 from .mcp_server import WorkspaceTools
+from .schema import ProviderFailedError
 
-__all__ = ["METHODS", "dispatch", "handshake", "main", "serve"]
+__all__ = ["INSTALL_METHODS", "METHODS", "dispatch", "handshake", "main", "serve"]
 
 #: Whitelist: WorkspaceTools public tool methods only (mirrors dev_bridge).
 METHODS = (
@@ -48,7 +52,12 @@ METHODS = (
     "delete_region",
     "duplicate_region",
     "set_region_visible",
+    # Synthetic installer methods (transports only, not MCP/WorkspaceTools).
+    "install_provider",
+    "install_status",
 )
+
+INSTALL_METHODS = ("install_provider", "install_status")
 
 SCHEMA_VERSION = 2
 PROTOCOL_VERSION = 1
@@ -86,8 +95,29 @@ def handshake(workspace: str | Path) -> dict[str, Any]:
     }
 
 
+def _dispatch_install(workspace: Path, method: str, params: dict[str, Any]) -> Any:
+    """Run one synthetic installer method under ``<workspace>/models``."""
+    provider_id = params.get("provider_id") or params.get("provider")
+    if not isinstance(provider_id, str) or not provider_id:
+        raise _RpcError(-32602, "E_INVALID_PARAMS", "provider_id required")
+    models_dir = Path(workspace) / "models"
+    try:
+        if method == "install_provider":
+            return installer.install_provider(
+                provider_id,
+                models_dir,
+                confirm_openrail=bool(params.get("confirm_openrail", False)),
+            )
+        return installer.install_status(provider_id, models_dir)
+    except ProviderFailedError as exc:
+        text = str(exc)
+        prefix = f"{exc.code}: "
+        message = text[len(prefix):] if text.startswith(prefix) else text
+        raise _RpcError(-32000, exc.code, message) from exc
+
+
 def dispatch(tools: WorkspaceTools, method: Any, params: Any) -> Any:
-    """Call ``__handshake__`` or one whitelisted WorkspaceTools method."""
+    """Call ``__handshake__``, an installer method, or one whitelisted method."""
     if method == "__handshake__":
         return handshake(tools.workspace)
     if not isinstance(method, str) or method not in METHODS:
@@ -96,6 +126,8 @@ def dispatch(tools: WorkspaceTools, method: Any, params: Any) -> Any:
         params = {}
     if not isinstance(params, dict):
         raise _RpcError(-32602, "E_INVALID_PARAMS", "params must be an object")
+    if method in INSTALL_METHODS:
+        return _dispatch_install(Path(tools.workspace), method, params)
     fn = getattr(tools, method)
     try:
         return fn(**params)

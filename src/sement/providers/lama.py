@@ -13,6 +13,7 @@ from .base import ProviderInfo
 
 PROVIDER_ID = "lama-onnx"
 MODEL_ENV_VAR = "SEMENT_LAMA_MODEL"
+MODELS_DIR_ENV_VAR = "SEMENT_MODELS_DIR"
 LOCAL_MODEL_REL = Path("models") / "lama.onnx"
 # Verified against opencv/inpainting_lama (inpainting_lama_2025jan.onnx):
 # inputs image [batch,3,512,512] float, mask [batch,1,512,512] float;
@@ -28,6 +29,11 @@ def _resolve(explicit=None, cwd=None):
     env = os.environ.get(MODEL_ENV_VAR)
     if env:
         return Path(env).expanduser(), f"env {MODEL_ENV_VAR}"
+    models_dir = os.environ.get(MODELS_DIR_ENV_VAR)
+    if models_dir:
+        cand = Path(models_dir).expanduser() / "lama" / "lama.onnx"
+        if cand.is_file():
+            return cand, f"env {MODELS_DIR_ENV_VAR}"
     local = (Path(cwd) if cwd else Path.cwd()) / LOCAL_MODEL_REL
     if local.is_file():
         return local, "models/lama.onnx"
@@ -55,8 +61,10 @@ def lama_provider_info(model_path=None) -> ProviderInfo:
             id=PROVIDER_ID, kind="inpaint", version="1", licence_spdx="Apache-2.0",
             vram_estimate_mb=0, status="missing_weights",
             reason=(
-                "LaMa ONNX weights not found; set SEMENT_LAMA_MODEL or place the model "
-                f"at models/lama.onnx under the working directory (no runtime download)"
+                "LaMa ONNX weights not found; set SEMENT_LAMA_MODEL, set "
+                "SEMENT_MODELS_DIR (expecting $SEMENT_MODELS_DIR/lama/lama.onnx), "
+                "or place the model at models/lama.onnx under the working "
+                "directory (no runtime download)"
             ),
         )
     if not path.is_file():
@@ -214,7 +222,7 @@ class LamaOnnxProvider:
             return self._cached_session, False
         path, source = _resolve(self._model_path)
         if path is None or not path.is_file():
-            where = f" at {path} (from {source})" if path else " (no SEMENT_LAMA_MODEL, no models/lama.onnx)"
+            where = f" at {path} (from {source})" if path else " (no SEMENT_LAMA_MODEL, no SEMENT_MODELS_DIR/lama/lama.onnx, no models/lama.onnx)"
             raise FileNotFoundError(f"LaMa ONNX weights not found{where}")
         import onnxruntime as ort
 

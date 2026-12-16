@@ -19,6 +19,15 @@ Endpoints
   ``{"path": "uploads/<name>", "sha256": ..., "size": ...}``. Errors use
   the same nested ``{"error": {"code", "error_code", "message"}}`` shape.
 - ``GET /file?path=<workspace-relative>`` confined file serving.
+- ``POST /install`` with ``{"provider_id": str, "confirm_openrail": bool}``
+  -> pinned, hash-verified model install under ``<workspace>/models``
+  (synchronous; downloads can take minutes — the threaded server keeps
+  serving other requests). Errors use the nested upload error shape.
+- ``GET /install/status?provider=<provider_id>`` -> ``{installed, record,
+  path}`` for that provider under ``<workspace>/models``.
+- ``POST /rpc`` also accepts the synthetic ``install_provider`` /
+  ``install_status`` methods (same installer, transports only — not MCP),
+  so the web client works identically over this bridge and the sidecar.
 
 CORS: the server binds 127.0.0.1 only. ``Access-Control-Allow-Origin``
 is reflected only when the request ``Origin`` host is ``localhost`` or
@@ -47,10 +56,13 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from . import __version__ as _PACKAGE_VERSION
+from . import installer
 from .mcp_server import WorkspaceTools, _inside, _ws
+from .schema import ProviderFailedError
 
 __all__ = [
     "ENGINE_VERSION",
+    "INSTALL_METHODS",
     "METHODS",
     "SCHEMA_VERSION",
     "UPLOAD_EXTENSIONS",
@@ -101,7 +113,14 @@ METHODS = (
     "delete_region",
     "duplicate_region",
     "set_region_visible",
+    # Synthetic installer methods (transports only, not MCP/WorkspaceTools):
+    # dispatched to sement.installer under <workspace>/models, mirroring
+    # the sidecar's __handshake__-style synthetic dispatch.
+    "install_provider",
+    "install_status",
 )
+
+INSTALL_METHODS = ("install_provider", "install_status")
 
 
 class RpcError(Exception):
@@ -112,6 +131,30 @@ class RpcError(Exception):
         self.message = message
 
 
+def _clean_coded_message(exc: ProviderFailedError) -> str:
+    text = str(exc)
+    prefix = f"{exc.code}: "
+    return text[len(prefix):] if text.startswith(prefix) else text
+
+
+def _dispatch_install(workspace: Path, method: str, params: dict[str, Any]) -> Any:
+    """Run one synthetic installer method under ``<workspace>/models``."""
+    provider_id = params.get("provider_id") or params.get("provider")
+    if not isinstance(provider_id, str) or not provider_id:
+        raise RpcError(-32602, "E_INVALID_PARAMS", "provider_id required")
+    models_dir = Path(workspace) / "models"
+    try:
+        if method == "install_provider":
+            return installer.install_provider(
+                provider_id,
+                models_dir,
+                confirm_openrail=bool(params.get("confirm_openrail", False)),
+            )
+        return installer.install_status(provider_id, models_dir)
+    except ProviderFailedError as exc:
+        raise RpcError(-32000, exc.code, _clean_coded_message(exc)) from exc
+
+
 def dispatch(tools: WorkspaceTools, method: Any, params: Any) -> Any:
     """Call one whitelisted WorkspaceTools method; raise RpcError on misuse."""
     if not isinstance(method, str) or method not in METHODS:
@@ -120,6 +163,8 @@ def dispatch(tools: WorkspaceTools, method: Any, params: Any) -> Any:
         params = {}
     if not isinstance(params, dict):
         raise RpcError(-32602, "E_INVALID_PARAMS", "params must be an object")
+    if method in INSTALL_METHODS:
+        return _dispatch_install(Path(tools.workspace), method, params)
     fn = getattr(tools, method)
     try:
         return fn(**params)
@@ -328,6 +373,25 @@ def make_handler(workspace: Path):
                 status, body, ctype = _serve_file(workspace, raw)
                 self._send(status, body, ctype)
                 return
+            if parsed.path == "/install/status":
+                qs = parse_qs(parsed.query)
+                provider = (qs.get("provider") or qs.get("provider_id") or [""])[0]
+                if not provider:
+                    err = UploadError(400, "E_INVALID_PARAMS", "provider query parameter required")
+                    self._send_json(400, _upload_error_body(err))
+                    return
+                try:
+                    result = installer.install_status(provider, Path(workspace) / "models")
+                except ProviderFailedError as exc:
+                    err = UploadError(400, exc.code, _clean_coded_message(exc))
+                    self._send_json(400, _upload_error_body(err))
+                    return
+                except Exception as exc:  # never leak a trace to the client
+                    err = UploadError(500, "E_ERROR", str(exc) or exc.__class__.__name__)
+                    self._send_json(500, _upload_error_body(err))
+                    return
+                self._send_json(200, result)
+                return
             self._send_json(
                 404, {"error_code": "E_NO_TARGET", "message": f"unknown path: {parsed.path}"}
             )
@@ -347,6 +411,35 @@ def make_handler(workspace: Path):
                     result = handle_upload(workspace, payload)
                 except UploadError as exc:
                     self._send_json(exc.status, _upload_error_body(exc))
+                    return
+                except Exception as exc:  # never leak a trace to the client
+                    err = UploadError(500, "E_ERROR", str(exc) or exc.__class__.__name__)
+                    self._send_json(500, _upload_error_body(err))
+                    return
+                self._send_json(200, result)
+                return
+            if parsed.path == "/install":
+                # Synchronous pinned download (can take minutes); the
+                # ThreadingHTTPServer keeps serving other requests meanwhile.
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length) if length else b""
+                try:
+                    payload = json.loads(raw.decode() or "{}")
+                except (ValueError, UnicodeDecodeError) as exc:
+                    err = UploadError(400, "E_INVALID_UPLOAD", f"invalid JSON: {exc}")
+                    self._send_json(400, _upload_error_body(err))
+                    return
+                if not isinstance(payload, dict):
+                    err = UploadError(400, "E_INVALID_PARAMS", "request body must be an object")
+                    self._send_json(400, _upload_error_body(err))
+                    return
+                try:
+                    result = _dispatch_install(
+                        Path(workspace), "install_provider", payload
+                    )
+                except RpcError as exc:
+                    err = UploadError(400, exc.error_code, str(exc))
+                    self._send_json(400, _upload_error_body(err))
                     return
                 except Exception as exc:  # never leak a trace to the client
                     err = UploadError(500, "E_ERROR", str(exc) or exc.__class__.__name__)

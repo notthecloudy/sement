@@ -16,6 +16,9 @@ from .base import ProviderInfo
 PROVIDER_ID = "grounding-sam"
 GDINO_ENV_VAR = "SEMENT_GDINO_MODEL"
 SAM2_ENV_VAR = "SEMENT_SAM2_MODEL"
+MODELS_DIR_ENV_VAR = "SEMENT_MODELS_DIR"
+GDINO_MODELS_SUBDIR = "grounding-dino-tiny"
+SAM2_MODELS_SUBDIR = "sam2.1-hiera-small"
 GDINO_REPO = "IDEA-Research/grounding-dino-tiny"
 SAM2_REPO = "facebook/sam2.1-hiera-small"
 # E1 spike (RTX 3050): GDINO peak ~1055MB, SAM2 loaded only after GDINO release.
@@ -40,28 +43,40 @@ class SegmentDraft:
 RegionDraft = SegmentDraft
 
 
-def _resolve(explicit, env_var):
+def _resolve(explicit, env_var, models_subdir=None):
     if explicit:
         return Path(explicit).expanduser(), "argument"
     env = os.environ.get(env_var)
     if env:
         return Path(env).expanduser(), f"env {env_var}"
+    if models_subdir:
+        models_dir = os.environ.get(MODELS_DIR_ENV_VAR)
+        if models_dir:
+            cand = Path(models_dir).expanduser() / models_subdir
+            if (cand / "config.json").is_file():
+                return cand, f"env {MODELS_DIR_ENV_VAR}"
+        local = Path.cwd() / "models" / models_subdir
+        if (local / "config.json").is_file():
+            return local, f"models/{models_subdir}"
     return None, f"env {env_var}"
 
 
 def resolve_gdino_dir(model_dir=None) -> Path | None:
-    return _resolve(model_dir, GDINO_ENV_VAR)[0]
+    return _resolve(model_dir, GDINO_ENV_VAR, GDINO_MODELS_SUBDIR)[0]
 
 
 def resolve_sam2_dir(model_dir=None) -> Path | None:
-    return _resolve(model_dir, SAM2_ENV_VAR)[0]
+    return _resolve(model_dir, SAM2_ENV_VAR, SAM2_MODELS_SUBDIR)[0]
 
 
 def _missing_reason(detail: str) -> str:
     return (
         f"GroundingDINO+SAM2 weights not found ({detail}); set {GDINO_ENV_VAR} to a "
         f"local snapshot of {GDINO_REPO} and {SAM2_ENV_VAR} to a local snapshot of "
-        f"{SAM2_REPO}, each containing config.json (runtime never downloads weights)"
+        f"{SAM2_REPO}, each containing config.json, or set {MODELS_DIR_ENV_VAR} to a "
+        f"models directory holding {GDINO_MODELS_SUBDIR}/ and {SAM2_MODELS_SUBDIR}/ "
+        "(or place them under models/ in the working directory; "
+        "runtime never downloads weights)"
     )
 
 
@@ -74,15 +89,21 @@ def grounding_sam_provider_info(gdino_dir=None, sam2_dir=None) -> ProviderInfo:
     """
     import importlib.util
 
-    gdino_path, gdino_src = _resolve(gdino_dir, GDINO_ENV_VAR)
-    sam_path, sam_src = _resolve(sam2_dir, SAM2_ENV_VAR)
+    gdino_path, gdino_src = _resolve(gdino_dir, GDINO_ENV_VAR, GDINO_MODELS_SUBDIR)
+    sam_path, sam_src = _resolve(sam2_dir, SAM2_ENV_VAR, SAM2_MODELS_SUBDIR)
     problems = []
     if gdino_path is None:
-        problems.append(f"{GDINO_ENV_VAR} unset")
+        problems.append(
+            f"{GDINO_ENV_VAR} unset and no config.json under "
+            f"{MODELS_DIR_ENV_VAR}/{GDINO_MODELS_SUBDIR} or models/{GDINO_MODELS_SUBDIR}"
+        )
     elif not (gdino_path / "config.json").is_file():
         problems.append(f"no config.json under {gdino_path} (from {gdino_src})")
     if sam_path is None:
-        problems.append(f"{SAM2_ENV_VAR} unset")
+        problems.append(
+            f"{SAM2_ENV_VAR} unset and no config.json under "
+            f"{MODELS_DIR_ENV_VAR}/{SAM2_MODELS_SUBDIR} or models/{SAM2_MODELS_SUBDIR}"
+        )
     elif not (sam_path / "config.json").is_file():
         problems.append(f"no config.json under {sam_path} (from {sam_src})")
     if problems:
@@ -276,9 +297,9 @@ class GroundingSamProvider:
 
     def _load_gdino(self, dtype, device):
         if self._gdino_factory is not None:
-            path, _ = _resolve(self._gdino_model, GDINO_ENV_VAR)
+            path, _ = _resolve(self._gdino_model, GDINO_ENV_VAR, GDINO_MODELS_SUBDIR)
             return _call_factory(self._gdino_factory, path, dtype, device)
-        path, source = _resolve(self._gdino_model, GDINO_ENV_VAR)
+        path, source = _resolve(self._gdino_model, GDINO_ENV_VAR, GDINO_MODELS_SUBDIR)
         if path is None or not (path / "config.json").is_file():
             raise FileNotFoundError(_missing_reason(
                 f"no config.json under {path} (from {source})" if path else f"{GDINO_ENV_VAR} unset"))
@@ -297,9 +318,9 @@ class GroundingSamProvider:
 
     def _load_sam(self, dtype, device):
         if self._sam_factory is not None:
-            path, _ = _resolve(self._sam2_model, SAM2_ENV_VAR)
+            path, _ = _resolve(self._sam2_model, SAM2_ENV_VAR, SAM2_MODELS_SUBDIR)
             return _call_factory(self._sam_factory, path, dtype, device)
-        path, source = _resolve(self._sam2_model, SAM2_ENV_VAR)
+        path, source = _resolve(self._sam2_model, SAM2_ENV_VAR, SAM2_MODELS_SUBDIR)
         if path is None or not (path / "config.json").is_file():
             raise FileNotFoundError(_missing_reason(
                 f"no config.json under {path} (from {source})" if path else f"{SAM2_ENV_VAR} unset"))

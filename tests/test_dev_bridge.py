@@ -331,3 +331,70 @@ def test_upload_case_insensitive_extension(bridge):
     assert status == 200, data
     assert data["path"] == "uploads/Photo.PNG"
     assert (ws / "uploads" / "Photo.PNG").is_file()
+
+
+# --- /install lane (R7 provider install, fakes only) ---
+
+
+class _FakeHubDownloader:
+    def __init__(self, file_bytes=b"fake-lama"):
+        self.file_bytes = file_bytes
+        self.calls = []
+
+    def hf_hub_download(self, repo_id, filename, revision, local_dir):
+        self.calls.append(("hf_hub_download", repo_id, filename, revision))
+        dest = Path(local_dir) / filename
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.file_bytes)
+        return str(dest)
+
+    def snapshot_download(self, repo_id, revision, local_dir):
+        self.calls.append(("snapshot_download", repo_id, revision))
+        base = Path(local_dir)
+        base.mkdir(parents=True, exist_ok=True)
+        (base / "model_index.json").write_text("{}")
+        return str(base)
+
+
+def test_install_lama_round_trip_and_status(bridge, monkeypatch):
+    from sement import installer
+
+    ws, port = bridge
+    fake = _FakeHubDownloader()
+    monkeypatch.setattr(installer, "DEFAULT_DOWNLOADER", fake)
+
+    payload = json.dumps({"provider_id": "lama-onnx"})
+    status, _, body = _request(
+        port, "POST", "/install", payload, {"Content-Type": "application/json"}
+    )
+    assert status == 200, body
+    data = json.loads(body)
+    assert data["provider_id"] == "lama-onnx"
+    assert data["files"][0]["name"] == "lama/lama.onnx"
+    assert data["files"][0]["sha256"] == hashlib.sha256(b"fake-lama").hexdigest()
+    record = json.loads((ws / "models" / "lama" / "install-record.json").read_text())
+    assert record["files"] == data["files"]
+
+    status, _, body = _request(port, "GET", "/install/status?provider=lama-onnx")
+    assert status == 200, body
+    data = json.loads(body)
+    assert data["installed"] is True
+    assert data["record"]["provider_id"] == "lama-onnx"
+    assert Path(data["path"]) == ws.resolve() / "models" / "lama" / "lama.onnx"
+
+    # RPC surface (same installer methods the web client calls).
+    status, data = _rpc(port, "install_status", {"provider_id": "lama-onnx"})
+    assert status == 200 and data["result"]["installed"] is True
+
+    # sd-inpaint without OpenRAIL confirmation: coded refusal, no download.
+    payload = json.dumps({"provider_id": "sd-inpaint"})
+    status, _, body = _request(
+        port, "POST", "/install", payload, {"Content-Type": "application/json"}
+    )
+    assert status == 400, body
+    assert json.loads(body)["error"]["error_code"] == "E_OPENRAIL_CONFIRM_REQUIRED"
+    assert [c for c in fake.calls if c[0] == "snapshot_download"] == []
+
+    status, _, body = _request(port, "GET", "/install/status?provider=sd-inpaint")
+    assert status == 200
+    assert json.loads(body)["installed"] is False

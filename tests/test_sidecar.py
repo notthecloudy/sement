@@ -143,6 +143,23 @@ def test_traversal_param_rejected_structured(sidecar):
     assert resp["error"]["error_code"] == "E_INVALID_PATH", resp
 
 
+def test_install_status_method_round_trip(sidecar):
+    ws, sc = sidecar
+    resp = sc.rpc("install_status", {"provider_id": "lama-onnx"})
+    assert "error" not in resp, resp
+    assert resp["result"]["installed"] is False
+    assert resp["result"]["record"] is None
+    assert Path(resp["result"]["path"]) == ws.resolve() / "models" / "lama" / "lama.onnx"
+
+    resp = sc.rpc("install_status", {"provider_id": "nope"})
+    assert resp["error"]["error_code"] == "E_UNKNOWN_PROVIDER", resp
+
+    # Refusal happens before any hub import/download (no network in tests).
+    resp = sc.rpc("install_provider", {"provider_id": "sd-inpaint"})
+    assert resp["error"]["error_code"] == "E_OPENRAIL_CONFIRM_REQUIRED", resp
+    assert not (ws / "models" / "sd-inpainting").exists()
+
+
 def test_notification_no_response_then_eof_exits_0(sidecar):
     ws, sc = sidecar
     sc.notify("capabilities")

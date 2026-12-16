@@ -121,6 +121,33 @@ export interface ProviderCapability {
   env_vars?: string[];
 }
 
+export interface InstallFileInfo {
+  name: string;
+  sha256: string;
+  size: number;
+}
+
+export interface InstallRecord {
+  provider_id: string;
+  revision: string;
+  revisions?: Record<string, string>;
+  files: InstallFileInfo[];
+  installed_at?: string;
+}
+
+export interface InstallResult {
+  provider_id: string;
+  path: string;
+  files: InstallFileInfo[];
+  revision: string;
+}
+
+export interface InstallStatus {
+  installed: boolean;
+  record: InstallRecord | null;
+  path: string;
+}
+
 export interface Health {
   ok: boolean;
   engine_version?: string;
@@ -607,6 +634,30 @@ export class EngineClient {
   async capabilities(): Promise<ProviderCapability[]> {
     const r = await this.call("capabilities", {});
     return asList(r, "capabilities", "providers") as ProviderCapability[];
+  }
+
+  /** Explicit pinned model download (can take minutes; no progress events). */
+  async installProvider(providerId: string, confirmOpenrail = false): Promise<InstallResult> {
+    const r = asRecord(await this.call("install_provider", {
+      provider_id: providerId,
+      confirm_openrail: confirmOpenrail,
+    }));
+    return {
+      provider_id: typeof r.provider_id === "string" ? r.provider_id : providerId,
+      path: typeof r.path === "string" ? r.path : "",
+      files: asList(r.files) as InstallFileInfo[],
+      revision: typeof r.revision === "string" ? r.revision : "",
+    };
+  }
+
+  async installStatus(providerId: string): Promise<InstallStatus> {
+    const r = asRecord(await this.call("install_status", { provider_id: providerId }));
+    const record = r.record && typeof r.record === "object" ? (r.record as InstallRecord) : null;
+    return {
+      installed: r.installed === true,
+      record,
+      path: typeof r.path === "string" ? r.path : "",
+    };
   }
 
   async inspectProject(project: string): Promise<InspectProject> {

@@ -15,6 +15,8 @@ from .base import ProviderInfo
 
 PROVIDER_ID = "sd-inpaint"
 MODEL_ENV_VAR = "SEMENT_SD_INPAINT_MODEL"
+MODELS_DIR_ENV_VAR = "SEMENT_MODELS_DIR"
+MODELS_SUBDIR = "sd-inpainting"
 SAFETY_CHECKER_ENV_VAR = "SEMENT_SD_SAFETY_CHECKER"
 # Output-crop mean (0-255 scale) below this is treated as a black frame, not a candidate.
 BLACK_FRAME_MEAN_THRESHOLD = 0.5
@@ -45,6 +47,14 @@ def _resolve(explicit=None):
     env = os.environ.get(MODEL_ENV_VAR)
     if env:
         return Path(env).expanduser(), f"env {MODEL_ENV_VAR}"
+    models_dir = os.environ.get(MODELS_DIR_ENV_VAR)
+    if models_dir:
+        cand = Path(models_dir).expanduser() / MODELS_SUBDIR
+        if _is_diffusers_dir(cand):
+            return cand, f"env {MODELS_DIR_ENV_VAR}"
+    local = Path.cwd() / "models" / MODELS_SUBDIR
+    if _is_diffusers_dir(local):
+        return local, f"models/{MODELS_SUBDIR}"
     return None, f"env {MODEL_ENV_VAR}"
 
 
@@ -60,8 +70,10 @@ def _is_diffusers_dir(path: Path | None) -> bool:
 def _missing_reason(detail: str) -> str:
     return (
         f"SD inpainting weights not found ({detail}); set {MODEL_ENV_VAR} to a local "
-        f"diffusers directory containing model_index.json, e.g. a user download of "
-        f"{SOURCE_REPO} (runtime never downloads weights)"
+        f"diffusers directory containing model_index.json, set {MODELS_DIR_ENV_VAR} "
+        f"to a models directory holding {MODELS_SUBDIR}/model_index.json (or place it "
+        f"under models/{MODELS_SUBDIR} in the working directory), e.g. a user "
+        f"download of {SOURCE_REPO} (runtime never downloads weights)"
     )
 
 
@@ -78,7 +90,11 @@ def sd_provider_info(model_dir=None) -> ProviderInfo:
         return ProviderInfo(
             id=PROVIDER_ID, kind="inpaint", version="1",
             licence_spdx="CreativeML-OpenRAIL-M", vram_estimate_mb=VRAM_ESTIMATE_MB,
-            status="missing_weights", reason=_missing_reason("no model directory configured"),
+            status="missing_weights",
+            reason=_missing_reason(
+                f"no model directory configured ({MODEL_ENV_VAR} and "
+                f"{MODELS_DIR_ENV_VAR} unset, and no valid models/{MODELS_SUBDIR})"
+            ),
         )
     if not _is_diffusers_dir(path):
         return ProviderInfo(
